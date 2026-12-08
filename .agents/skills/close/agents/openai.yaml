@@ -1,0 +1,5 @@
+interface:
+  display_name: "Close"
+  short_description: "Finish a ticket with its outcome"
+policy:
+  allow_implicit_invocation: false

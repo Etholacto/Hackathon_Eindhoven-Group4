@@ -1,0 +1,5 @@
+interface:
+  display_name: "Setup Agent Harness"
+  short_description: "Configure a repo for the harness"
+policy:
+  allow_implicit_invocation: false

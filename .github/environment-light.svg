@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 330" role="img" aria-label="Instructions sit above Knowledge, Tasks and Code and instruct each of them; a retro loop sits on the top-right corner of Instructions. Knowledge and Tasks connect by scope and promote; Tasks and Code by implement and close. A verify loop sits on the top-right corner of Code.">
+        <defs>
+          <marker id="eg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:#9aa6b4"/></marker>
+          <marker id="es" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:#b08a5a"/></marker>
+        </defs>
+        <g font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" fill="#15202e">
+          <rect x="360" y="50" width="200" height="70" rx="8" style="fill:#f7f2ea;stroke:#c8b392" stroke-width="1.5"/>
+          <text x="460" y="80" text-anchor="middle" font-size="16" font-weight="600">Instructions</text>
+          <text x="460" y="102" text-anchor="middle" font-size="12.5" style="fill:#8f6e44">how work is done</text>
+          <path d="M532 50 A 28 28 0 1 1 560 78" fill="none" style="stroke:#b08a5a" stroke-width="2" marker-end="url(#es)"/>
+          <text x="596" y="36" font-size="13" font-weight="600" style="fill:#8f6e44">retro</text>
+          <text x="596" y="54" font-size="11.5" style="fill:#8f6e44">rules and skills grow</text>
+
+          <g style="stroke:#c3ccd7" stroke-width="1.2" stroke-dasharray="4 4" fill="none">
+            <line x1="400" y1="120" x2="142" y2="196" marker-end="url(#eg)"/>
+            <line x1="460" y1="120" x2="460" y2="196" marker-end="url(#eg)"/>
+            <line x1="520" y1="120" x2="778" y2="196" marker-end="url(#eg)"/>
+          </g>
+          <text x="470" y="164" font-size="12" fill="#5a6778">instruct</text>
+
+          <rect x="40" y="200" width="200" height="80" rx="8" fill="#ffffff" style="stroke:#b8c6d6" stroke-width="1.5"/>
+          <text x="140" y="234" text-anchor="middle" font-size="16" font-weight="600">Knowledge</text>
+          <text x="140" y="258" text-anchor="middle" font-size="12.5" fill="#5a6778">what is known</text>
+
+          <rect x="360" y="200" width="200" height="80" rx="8" fill="#ffffff" style="stroke:#b8c6d6" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="460" y="234" text-anchor="middle" font-size="16" font-weight="600">Tasks</text>
+          <text x="460" y="258" text-anchor="middle" font-size="12.5" fill="#5a6778">what is planned</text>
+
+          <rect x="680" y="200" width="200" height="80" rx="8" fill="#ffffff" style="stroke:#b8c6d6" stroke-width="1.5"/>
+          <text x="780" y="234" text-anchor="middle" font-size="16" font-weight="600">Code</text>
+          <text x="780" y="258" text-anchor="middle" font-size="12.5" fill="#5a6778">what is built</text>
+          <path d="M852 200 A 28 28 0 1 1 880 228" fill="none" style="stroke:#b08a5a" stroke-width="2" marker-end="url(#es)"/>
+          <text x="908" y="150" text-anchor="end" font-size="13" font-weight="600" style="fill:#8f6e44">verify</text>
+          <text x="908" y="166" text-anchor="end" font-size="11.5" style="fill:#8f6e44">self-verification loops</text>
+
+          <g style="stroke:#9aa6b4" stroke-width="1.5">
+            <line x1="242" y1="228" x2="354" y2="228" marker-end="url(#eg)"/>
+            <line x1="358" y1="256" x2="246" y2="256" marker-end="url(#eg)"/>
+            <line x1="562" y1="228" x2="674" y2="228" marker-end="url(#eg)"/>
+            <line x1="678" y1="256" x2="566" y2="256" marker-end="url(#eg)"/>
+          </g>
+          <text x="300" y="218" text-anchor="middle" font-size="12.5" font-weight="500">scope</text>
+          <text x="300" y="276" text-anchor="middle" font-size="12.5" font-weight="500">promote</text>
+          <text x="620" y="218" text-anchor="middle" font-size="12.5" font-weight="500">implement</text>
+          <text x="620" y="276" text-anchor="middle" font-size="12.5" font-weight="500">close</text>
+
+          <text x="40" y="318" font-size="11.5" fill="#5a6778">Solid boxes persist; Tasks is transient: what lasts is promoted, the ticket is retired. Sand marks the two loops.</text>
+        </g>
+      </svg>
