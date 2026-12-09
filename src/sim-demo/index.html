@@ -219,7 +219,9 @@ const noise=(sc,s0)=>{seed=s0;const cw=Math.ceil(GW/sc)+2,ch=Math.ceil(GH/sc)+2,
   return (x,y)=>{const fx=x/sc,fy=y/sc,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy,a=g[iy*cw+ix],b=g[iy*cw+ix+1],c=g[(iy+1)*cw+ix],d=g[(iy+1)*cw+ix+1],sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy}};
 // ---------- fuels ----------
 // 0 bare/road, 1 heather, 2 grass, 3 pine, 4 garden, 5 building, 6 sand track, 7 water
-const FUEL=[{n:'Road, cleared',p:0,d:0},{n:'Heather',p:.55,d:3},{n:'Grass',p:.45,d:2},{n:'Pine forest',p:.42,d:9},{n:'Gardens, hedges',p:.11,d:3},{n:'Building',p:0,d:36},{n:'Sand track',p:.03,d:1},{n:'Fen',p:0,d:0}];
+// r: rate of spread in m/min with no wind on a dry summer day (placeholder, to calibrate against the NIPV fuel guide); d: burn time in 20 s steps
+const FUEL=[{n:'Road, cleared',r:0,d:0},{n:'Heather',r:3,d:3},{n:'Grass',r:4,d:2},{n:'Pine forest',r:1.5,d:9},{n:'Gardens, hedges',r:.6,d:3},{n:'Building',r:0,d:36},{n:'Sand track',r:.1,d:1},{n:'Fen',r:0,d:0}];
+const CELL=10,K_WIND=.2,R_BLD=1; // cell size m; wind factor exp(K_WIND*u*cos); building rate = R_BLD*vulnerability m/min
 const COL=[[196,190,182],[142,96,140],[188,190,118],[52,92,62],[150,172,110],null,[226,210,170],[110,150,170]];
 const MAT=[[0,1930,'Solid brick, timber floors and roof',.65],[1930,1965,'Brick cavity wall, timber roof',.5],[1965,1992,'Concrete and brick, tiled roof',.3],[1992,2012,'Insulated brick veneer, tiled roof',.3],[2012,2100,'Timber frame, bio-based insulation',.55]];
 const matOf=(y,th)=>th?['Brick, thatched roof',1]:(()=>{const m=MAT.find(m=>y>=m[0]&&y<m[1]);return [m[2],m[3]]})();
@@ -275,20 +277,20 @@ const bfs=(src,blk)=>{const d=new Int32Array(N).fill(1e9),q=new Int32Array(N);le
 const bDist=(b,d)=>{let m=1e9;for(const i of b.acc)if(d[i]<m)m=d[i];return m};
 // ---------- per-cell spread probability, with and without firebreak ----------
 const baseP=brk=>{const p=new Float32Array(N),d=new Uint8Array(N);for(let i=0;i<N;i++){let f=fuel[i];if(brk&&brkZone[i])f=0;
-  p[i]=f===5?.14*B[bId[i]].v:FUEL[f].p;d[i]=FUEL[f].d}return [p,d]};
+  p[i]=f===5?R_BLD*B[bId[i]].v:FUEL[f].r;d[i]=FUEL[f].d}return [p,d]};
 const PB=[baseP(false),baseP(true)];
 const DX=[-1,0,1,-1,1,-1,0,1],DY=[-1,-1,-1,0,0,1,1,1];
 const windF=(dirFrom,u)=>{const to=(dirFrom+180)*Math.PI/180,wx=Math.sin(to),wy=-Math.cos(to);
-  return DX.map((dx,k)=>{const l=Math.hypot(dx,DY[k]);return Math.exp(.13*u*(dx*wx+DY[k]*wy)/l)*(l>1?.7:1)})};
+  return DX.map((dx,k)=>{const l=Math.hypot(dx,DY[k]);return Math.exp(K_WIND*u*(dx*wx+DY[k]*wy)/l)/l})};
 // ---------- simulation ----------
 const newSim=brk=>({brk,st:new Uint8Array(N),tm:new Uint8Array(N),act:[],bb:new Uint8Array(B.length),nb:0,t:0,first:-1,burnt:0,home:Float32Array.from(B,b=>b.res),ez:new Float32Array(6),evac:0,exp:0,ts:[],blk:null,alert:-1,zc:[],zr:[],rt:null,now:null});
 const ignite=(s,i)=>{const [,d]=PB[s.brk?1:0];s.st[i]=1;s.tm[i]=Math.max(1,d[i]);s.act.push(i);s.burnt++;const b=bId[i];if(b>=0&&!s.bb[b]){s.bb[b]=1;s.nb++;if(s.first<0)s.first=s.t}};
 const step=(s,dir,u,dry,R)=>{const [p]=PB[s.brk?1:0],wf=windF(dir,u),to=(dir+180)*Math.PI/180,act=s.act;s.act=[];s.t++;
   for(const i of act){const x=i%GW,y=(i-x)/GW,bi=bId[i];
     for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const j=ny*GW+nx;if(s.st[j]||p[j]<=0)continue;
-      const pj=bi>=0&&bId[j]===bi?.7:p[j]*wf[k]*dry;if(R()<pj)ignite(s,j)}
+      const pj=bi>=0&&bId[j]===bi?.7:p[j]*wf[k]*dry*TICK/60/CELL;if(R()<pj)ignite(s,j)}
     const f=fuel[i];if((f===3||f===5)&&R()<.0035*u){const a=to+(R()-.5)*.7,dd=3+R()*u;const tx=Math.round(x+Math.sin(a)*dd),ty=Math.round(y-Math.cos(a)*dd);
-      if(tx>=0&&ty>=0&&tx<GW&&ty<GH){const j=ty*GW+tx;if(!s.st[j]&&p[j]>0&&R()<Math.min(1,p[j]*1.2*dry))ignite(s,j)}}
+      if(tx>=0&&ty>=0&&tx<GW&&ty<GH){const j=ty*GW+tx;if(!s.st[j]&&p[j]>0&&R()<Math.min(1,p[j]*dry/5))ignite(s,j)}}
     if(--s.tm[i]>0)s.act.push(i);else s.st[i]=2}};
 // ---------- state ----------
 const ui={dir:240,u:8,dry:1,brk:false,view:'fire',play:true,shel:false,alert:15,clear:30};
@@ -433,7 +435,7 @@ const compass=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
 const bft=u=>[0.3,1.6,3.4,5.5,8,10.8,13.9,17.2,20.8].findIndex(v=>u<v);
 let deb;
 const sync=(rerun)=>{$('wdirO').textContent=`${compass(ui.dir)} ${ui.dir}°`;$('wspdO').textContent=`${ui.u} m/s, Bft ${bft(ui.u)}`;
-  $('windTxt').textContent=`${compass(ui.dir)} ${ui.u} m/s`;$('arrow').setAttribute('transform',`rotate(${ui.dir+180})`);
+  $('windTxt').textContent=`${compass(ui.dir)} ${ui.u} m/s`;$('arrow').setAttribute('transform',`rotate(${ui.dir})`);
   if(rerun){clearTimeout(deb);$('progT').textContent='Risk assessment: conditions changed, rerunning';deb=setTimeout(runRisk,350)}};
 $('wdir').oninput=e=>{ui.dir=+e.target.value;sync(true)};
 $('wspd').oninput=e=>{ui.u=+e.target.value;sync(true)};
