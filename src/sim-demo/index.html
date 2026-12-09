@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heath Fire Edge Simulator</title>
+<meta name="claude:search" content="An interactive wildfire spread simulator for a town on the edge of a heath. Set wind direction, wind speed and fuel dryness, click the map to start a fire and watch it spread toward the buildings. A Monte Carlo risk map rates every building by burn probability from its construction year and material, and compares the result with a mown firebreak. A shelter view shows which homes are within walking reach of a safe shelter and suggests better shelter sites. An evacuation panel tracks residents leaving each zone after the alert, roads blocked by fire and smoke, and access to the hospital and fire station. Pixel map with fire overlay, side control panel and risk table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a technical demo shown to a hackathon jury, calm and exact
+   IDEA a fire-service operations map: terrain plate, live fire front, wind arrow, incident log figures
+   PICTURE the pixel terrain map itself, large, with the fire running across heath into the street grid
+   COLOUR white ground, near-black ink, heather purple support, fire orange accent; night is the same map under a dark sky
+   TYPE Barlow Condensed for titles and figures, Inter for text
+   LAYOUT title and four figures across the top; map left with control panel right; phone stacks title, map, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15110f);--ink:light-dark(#1d1612,#f1ebe6);--mute:light-dark(#6b605a,#a99d96);--panel:light-dark(#f6f2ef,#211b18);--line:light-dark(#e3dbd5,#3a302b);--fire:#e2491b;--heath:light-dark(#7d4f86,#b88ac0);--hi:#d7301f;--md:#f29e2e;--lo:#9fb7a0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Barlow Condensed",Arial Narrow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:28px;margin-bottom:10px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:end;padding-bottom:18px}
+.lede{margin:8px 0 0;color:var(--mute);max-width:56ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.kpi{background:var(--bg);padding:10px 14px}
+.kpi b{display:block;font:700 clamp(28px,3.4vw,40px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute);line-height:1.3;display:block;margin-top:4px}
+.kpi.fire b{color:var(--fire)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
+.strip div{background:var(--bg);padding:8px 12px}
+.strip b{display:block;font:700 28px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.strip span{font-size:13px;color:var(--mute);line-height:1.3;display:block;margin-top:2px}
+.strip .fire b{color:var(--fire)}
+.chart{position:relative;height:260px}.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.fig{position:relative;aspect-ratio:180/110;border-radius:6px;overflow:hidden;background:#2a2320;cursor:crosshair}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.wind{position:absolute;top:10px;right:10px;background:rgba(20,16,14,.78);color:#fff;border-radius:6px;padding:6px 10px 6px 6px;display:flex;align-items:center;gap:6px;font-size:13px;pointer-events:none}
+.wind svg{width:34px;height:34px}
+.clock{position:absolute;left:10px;top:10px;background:rgba(20,16,14,.78);color:#fff;border-radius:6px;padding:4px 10px;font:600 20px/1.2 "Barlow Condensed",sans-serif;pointer-events:none;font-variant-numeric:tabular-nums}
+.hint{position:absolute;left:10px;bottom:10px;background:rgba(20,16,14,.78);color:#fff;border-radius:6px;padding:4px 10px;font-size:13px;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:grid;gap:14px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.ctl label output{font-weight:500;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--fire);margin:0}
+select{width:100%;font:16px Inter,sans-serif;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);margin-top:4px}
+.chk{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--fire)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-radius:0;background:var(--bg);color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+.go{background:var(--fire);border-color:var(--fire);color:#fff}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.read{display:grid;grid-template-columns:auto auto;gap:2px 12px;font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+.read dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.read dt{color:var(--mute)}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog div{height:100%;width:0;background:var(--heath);transition:width .2s}
+.small{font-size:13px;color:var(--mute);margin:0}
+.lower{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:6px 8px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;color:#fff}
+.notes p,.notes li{font-size:15px}
+.notes ul{padding-left:18px;margin:6px 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+@media(max-width:900px){.top,.main,.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.hint{display:none}}
+@media(prefers-reduced-motion:reduce){.prog div{transition:none}}
+</style>
+</head>
+<body>
+<header class="band wrap top">
+  <div>
+    <h1>Heath fire at the town edge</h1>
+    <p class="lede">A fire on the heath, pushed by the wind into a street grid. Each building's risk comes from its construction year, the material that year implies, and 20 simulated fires.</p>
+  </div>
+  <div class="kpis" aria-live="polite">
+    <div class="kpi"><b id="kTot">–</b><span>buildings in the district</span></div>
+    <div class="kpi fire"><b id="kHi">–</b><span>at high risk, no firebreak</span></div>
+    <div class="kpi"><b id="kHiB">–</b><span>at high risk with a 30 m mown firebreak</span></div>
+    <div class="kpi fire"><b id="kGain">–</b><span id="kGainL">fewer buildings lost per fire</span></div>
+  </div>
+</header>
+
+<main class="band wrap main" style="padding-top:0">
+  <div>
+    <div class="fig" id="fig">
+      <canvas id="cv" aria-label="Terrain map with fire spread"></canvas>
+      <div class="clock" id="clock">00:00</div>
+      <div class="wind"><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18" fill="none" stroke="#fff" stroke-opacity=".35"/><g id="arrow"><path d="M0,-14 L0,12 M-6,6 L0,13 L6,6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg><span id="windTxt">SW 8 m/s</span></div>
+      <div class="hint" id="hint">Click the map to start a fire</div>
+    </div>
+    <div class="strip" aria-live="polite">
+      <div><b id="pEv">0</b><span>residents evacuated</span></div>
+      <div><b id="pFz">0</b><span>at home in a zone the fire has reached</span></div>
+      <div><b id="pCut">0</b><span>at home in a cut-off zone</span></div>
+      <div class="fire"><b id="pEx">0</b><span>still home when fire reached their building</span></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <p class="small" style="margin-top:6px">Click anywhere on the map to start a fire; click again to add more fires. Sample terrain: a generated heath-edge town, 1.8 × 1.1 km on a 10 m grid. Not a real place yet; see the data plan below.</p>
+  </div>
+
+  <aside class="panel" aria-label="Controls">
+    <div class="ctl"><label for="wdir">Wind from <output id="wdirO"></output></label><input type="range" id="wdir" min="0" max="359" step="5" value="240"></div>
+    <div class="ctl"><label for="wspd">Wind speed <output id="wspdO"></output></label><input type="range" id="wspd" min="0" max="20" step="1" value="8"></div>
+    <div class="ctl"><label for="dry">Fuel dryness</label>
+      <select id="dry"><option value="0.6">Two days after rain</option><option value="1" selected>Dry summer week</option><option value="1.35">Drought, code red</option></select></div>
+    <div class="ctl"><label for="alert">Alert goes out</label>
+      <select id="alert"><option value="5">5 min after ignition</option><option value="15" selected>15 min after ignition</option><option value="30">30 min after ignition</option></select></div>
+    <div class="ctl"><label for="clear">Each zone empties in</label>
+      <select id="clear"><option value="20">20 min</option><option value="30" selected>30 min</option><option value="60">60 min</option></select></div>
+    <label class="chk"><input type="checkbox" id="brk"> 30 m mown firebreak along the edge</label>
+    <label class="chk"><input type="checkbox" id="shel" disabled> Move shelters to the suggested sites</label>
+    <div class="ctl"><label>Map view</label><div class="seg"><button id="vFire" aria-pressed="true">Fire</button><button id="vRisk" aria-pressed="false">Risk</button><button id="vShel" aria-pressed="false">Shelters</button></div></div>
+    <div class="btns"><button class="go" id="play" disabled>Play</button><button id="reset">Clear fire</button></div>
+    <dl class="read">
+      <dt>Alert</dt><dd id="qAlert">–</dd>
+      <dt>Area burnt</dt><dd id="rArea">0 ha</dd>
+      <dt>Buildings on fire or lost</dt><dd id="rBld">0</dd>
+      <dt>First building reached</dt><dd id="rFirst">–</dd>
+      <dt>Residents with no open shelter within 800 m</dt><dd id="rCut">–</dd>
+      <dt>Front speed toward town</dt><dd id="rSpd">–</dd>
+    </dl>
+    <div>
+      <div class="prog"><div id="prog"></div></div>
+      <p class="small" id="progT" style="margin-top:6px">Risk assessment: waiting</p>
+    </div>
+  </aside>
+</main>
+
+<section class="band wrap lower">
+  <div>
+    <h2>Evacuation minute by minute</h2>
+    <div class="chart"><svg id="ch" role="img" aria-label="Stacked area chart of residents by evacuation state over time"></svg></div>
+    <div class="legend" id="chLeg"></div>
+    <p style="margin-top:12px"><button id="copyRun">Copy run as JSON</button> <span class="small" id="copyMsg"></span></p>
+  </div>
+  <div class="notes">
+    <h2>Routes right now</h2>
+    <dl class="read" style="border:0;padding:0;margin:0 0 12px">
+      <dt>Roads blocked by fire or smoke</dt><dd id="qRoad">0.00 km</dd>
+      <dt>Evacuation zones cut off</dt><dd id="qZone">0 of 6</dd>
+      <dt>Fire station (F) to the fire front</dt><dd id="qFire">–</dd>
+      <dt>Hospital (H) reachable by road</dt><dd id="qHosp">–</dd>
+    </dl>
+    <div class="scroll"><table class="stack" id="pZ"><thead><tr><th>Zone</th><th class="n">Residents</th><th class="n">Evacuated</th><th class="n">Still home</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    <p class="small" style="margin-top:10px">A road is blocked when a burning cell is next to it, or when it lies in the smoke plume downwind (20 to 100 m, longer with more wind). After the alert, residents with an open road to a shelter or the map edge leave at a steady rate. A zone is cut off when most of the people still in it have no open road out. These are counts of people in each state, not a casualty prediction.</p>
+  </div>
+</section>
+
+<section class="band wrap lower">
+  <div>
+    <h2 id="shH">Shelter reach: waiting for the risk assessment</h2>
+    <p class="small" id="shSub" style="margin-bottom:12px"></p>
+    <div class="scroll"><table class="stack" id="zT"><thead><tr><th>Evacuation zone</th><th class="n">Residents</th><th class="n">In high-risk homes</th><th class="n">Covered today</th><th class="n">With suggested</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div class="notes">
+    <h2>Shelter sites</h2>
+    <div class="scroll"><table class="stack" id="sT"><thead><tr><th>Site</th><th>Type</th><th>Zone</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    <p>Candidate sites are schools and sports halls. A site is unsafe if it is itself high risk (burns in 35% or more of the simulated fires), or if every road beside it runs next to cells that burn that often. The suggestion tries every pair of safe sites and keeps the one that brings the most residents of high-risk homes within 800 m (about a 10-minute walk) on safe roads.</p>
+    <p class="small">Sample: residents are estimated at about 7 per 1,000 m² of footprint; zones are a fixed 3 × 2 split.</p>
+  </div>
+</section>
+
+<section class="band wrap lower">
+  <div>
+    <h2>Buildings most at risk under these conditions</h2>
+    <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>Building</th><th class="n">Built</th><th>Construction (from age)</th><th class="n">Burn chance</th><th class="n">With firebreak</th><th>Rating</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div class="notes">
+    <h2>How the model works</h2>
+    <p>The map is a grid of 10 m cells. Every 20 seconds a burning cell can ignite its eight neighbours. The chance depends on the neighbour's fuel, the wind and the dryness:</p>
+    <ul>
+      <li><b>Fuel</b>: heather and grass catch fast and burn out in a minute; pine burns longer and throws embers.</li>
+      <li><b>Wind</b>: the chance rises exponentially with wind speed in the downwind direction, so fronts run with the wind and creep against it. Embers from pine and burning buildings land up to about 200 m downwind.</li>
+      <li><b>Buildings</b>: ignition scales with a vulnerability that follows from the construction year, with thatched roofs highest.</li>
+    </ul>
+    <p>The risk rating runs 20 fires from random points on the far heath, once without and once with the firebreak. A building is high risk when it burns in at least 35% of runs, medium from 10%.</p>
+    <details><summary>Construction year to vulnerability</summary>
+      <table id="matT"><thead><tr><th>Built</th><th>Assumed construction</th><th class="n">Vuln.</th></tr></thead><tbody></tbody></table>
+      <p class="small" style="margin-top:8px">Assumed classes for Dutch housing stock, to be checked against the team's sources.</p>
+    </details>
+    <details><summary>Data plan for real Dutch input</summary>
+      <ul>
+        <li>Building footprints and construction year: BAG <i>pand</i> with <i>bouwjaar</i>, through PDOK or 3DBAG.</li>
+        <li>Land cover and fuel: BGT or TOP10NL terrain classes, rasterised to 10 m.</li>
+        <li>Wind: KNMI hourly wind direction and speed at the nearest station.</li>
+        <li>Hospitals and fire stations: OSM <i>amenity=hospital</i> and <i>amenity=fire_station</i>; roads: OSM or NWB.</li>
+        <li>Shelters: schools and sports halls from BAG use (<i>onderwijsfunctie</i>, <i>sportfunctie</i>) or OSM; residents from CBS 100 m squares.</li>
+        <li>Thatched roofs: not in BAG; estimate from roof shape in 3DBAG plus age and building type.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<script>
+{
+const GW=180,GH=110,N=GW*GH,TICK=20;
+const $=id=>document.getElementById(id);
+// ---------- seeded random ----------
+let seed=7;
+const rnd=()=>{seed=seed*16807%2147483647;return (seed-1)/2147483646};
+const noise=(sc,s0)=>{seed=s0;const cw=Math.ceil(GW/sc)+2,ch=Math.ceil(GH/sc)+2,g=[];for(let i=0;i<cw*ch;i++)g.push(rnd());
+  return (x,y)=>{const fx=x/sc,fy=y/sc,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy,a=g[iy*cw+ix],b=g[iy*cw+ix+1],c=g[(iy+1)*cw+ix],d=g[(iy+1)*cw+ix+1],sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy}};
+// ---------- fuels ----------
+// 0 bare/road, 1 heather, 2 grass, 3 pine, 4 garden, 5 building, 6 sand track, 7 water
+const FUEL=[{n:'Road, cleared',p:0,d:0},{n:'Heather',p:.55,d:3},{n:'Grass',p:.45,d:2},{n:'Pine forest',p:.42,d:9},{n:'Gardens, hedges',p:.11,d:3},{n:'Building',p:0,d:36},{n:'Sand track',p:.03,d:1},{n:'Fen',p:0,d:0}];
+const COL=[[196,190,182],[142,96,140],[188,190,118],[52,92,62],[150,172,110],null,[226,210,170],[110,150,170]];
+const MAT=[[0,1930,'Solid brick, timber floors and roof',.65],[1930,1965,'Brick cavity wall, timber roof',.5],[1965,1992,'Concrete and brick, tiled roof',.3],[1992,2012,'Insulated brick veneer, tiled roof',.3],[2012,2100,'Timber frame, bio-based insulation',.55]];
+const matOf=(y,th)=>th?['Brick, thatched roof',1]:(()=>{const m=MAT.find(m=>y>=m[0]&&y<m[1]);return [m[2],m[3]]})();
+// ---------- terrain ----------
+const fuel=new Uint8Array(N),bId=new Int16Array(N).fill(-1),brkZone=new Uint8Array(N),edge=[];
+const B=[],SH=[],SV=[];
+{
+  const n1=noise(14,11),n2=noise(6,23),n3=noise(20,5);
+  for(let y=0;y<GH;y++)edge[y]=Math.round(80+7*Math.sin(y/13)+6*(n3(10,y)-.5));
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const i=y*GW+x,e=edge[y];
+    if(x<e){const v=n1(x,y),w=n2(x,y);fuel[i]=v>.62?3:(w>.72?2:1);if(x>=e-3)brkZone[i]=1;}
+    else fuel[i]=4;}
+  // fen
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const dx=(x-26)/9,dy=(y-78)/6;if(dx*dx+dy*dy<1)fuel[y*GW+x]=7}
+  // sand tracks across the heath
+  for(const [y0,a,f] of [[30,7,.07],[64,5,.05]])for(let x=0;x<GW;x++){const y=Math.round(y0+a*Math.sin(x*f));if(x<edge[Math.max(0,Math.min(GH-1,y))]){fuel[y*GW+x]=6}}
+  for(let y=0;y<GH;y++){const x=Math.round(40+5*Math.sin(y/9));fuel[y*GW+x]=6}
+  // streets
+  const isRoad=(x,y)=>{const e=edge[y];if(x<e)return false;const ry=y%14;if(ry<2&&x>=e+6)return true;const rx=(x-96)%16;return x>=96&&rx>=0&&rx<2};
+  for(let y=0;y<GH;y++){for(let x=0;x<GW;x++)if(isRoad(x,y))fuel[y*GW+x]=0;for(let k=0;k<2;k++){const x=edge[y]+6+k;if(x<GW)fuel[y*GW+x]=0}}
+  // buildings along street frontages
+  seed=99;
+  const place=(x0,y0,w,h,year,th)=>{for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++){const i=y*GW+x;if(x<0||x>=GW||y<0||y>=GH||fuel[i]!==4)return false}
+    const id=B.length,[m,v]=matOf(year,th);B.push({id,x:x0,y:y0,w,h,year,th,mat:m,v,cells:[]});
+    for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++){const i=y*GW+x;fuel[i]=5;bId[i]=id;B[id].cells.push(i)}return true};
+  // candidate shelter sites (schools and sports halls), placed before the houses
+  for(const [t,xs,y,cur] of [['Sports hall',-1,5,1],['School',100,33,0],['School',118,47,0],['Sports hall',102,75,0],['School',160,19,1],['School',138,89,0],['Sports hall',-1,103,0]]){
+    for(let x=xs<0?edge[y]:xs;x<GW-5;x++)if(place(x,y,5,4,t==='School'?1972:1984,false)){const b=B[B.length-1];b.site=t;SH.push({b,cur:!!cur,n:SH.length+1});break}}
+  for(const [t,xs,y,w,h] of [['Hospital',148,61,6,4],['Fire station',122,19,4,3]])
+    for(let x=xs;x<GW-w;x++)if(place(x,y,w,h,1990,false)){const b=B[B.length-1];b.site=t;SV.push(b);break}
+  const yearAt=x=>{const t=(x-80)/100+(rnd()-.5)*.25;return t>.72?1890+Math.floor(rnd()*45):t>.38?1950+Math.floor(rnd()*40):1994+Math.floor(rnd()*30)};
+  for(let by=0;by<GH;by+=14)for(const row of [by+2,by+11]){let x=0;while(x<GW){const w=2+Math.floor(rnd()*3),y=row-(row===by+11?2:0);const yr=yearAt(x);
+    if(!place(x,y,w,3,yr,yr<1935&&rnd()<.1))x++;else x+=w+1}}
+  // thatched villas on the heath fringe
+  for(const [vx,vy] of [[66,8],[62,36],[68,58],[60,88],[70,100]]){const e=edge[vy],x=Math.min(vx,e-10);
+    for(let y=vy-1;y<vy+4;y++)for(let xx=x-1;xx<x+4;xx++)fuel[y*GW+xx]=4;place(x,vy,3,3,1925+Math.floor(rnd()*35),true)}
+}
+// ---------- evacuation zones, residents, road access ----------
+const ZN=['North-west','North centre','North-east','South-west','South centre','South-east'];
+const road=new Uint8Array(N);for(let i=0;i<N;i++){const x=i%GW;if(fuel[i]===0&&x>=edge[(i-x)/GW])road[i]=1}
+for(const b of B){const cx=b.x+b.w/2,cy=b.y+b.h/2;b.z=(cx<112?0:cx<144?1:2)+(cy<56?0:3);b.res=b.site?0:Math.max(2,Math.round(b.cells.length*.7));b.acc=[];
+  for(let r=5;r<=30&&!b.acc.length;r+=5)for(let y=Math.max(0,b.y-r);y<Math.min(GH,b.y+b.h+r);y++)for(let x=Math.max(0,b.x-r);x<Math.min(GW,b.x+b.w+r);x++)if(road[y*GW+x])b.acc.push(y*GW+x)}
+const RES=B.reduce((a,b)=>a+b.res,0),REACH=80;
+const EXITS=[];for(let i=0;i<N;i++)if(road[i]){const x=i%GW,y=(i-x)/GW;if(x===GW-1||y===0||y===GH-1)EXITS.push(i)}
+const HO=SV.find(b=>b.site==='Hospital'),FS=SV.find(b=>b.site==='Fire station');
+const bfs=(src,blk)=>{const d=new Int32Array(N).fill(1e9),q=new Int32Array(N);let h=0,t=0;
+  for(const i of src)if(!blk[i]&&d[i]){d[i]=0;q[t++]=i}
+  while(h<t){const i=q[h++],x=i%GW,v=d[i]+1;
+    if(x>0&&road[i-1]&&!blk[i-1]&&d[i-1]>v){d[i-1]=v;q[t++]=i-1}
+    if(x<GW-1&&road[i+1]&&!blk[i+1]&&d[i+1]>v){d[i+1]=v;q[t++]=i+1}
+    if(i>=GW&&road[i-GW]&&!blk[i-GW]&&d[i-GW]>v){d[i-GW]=v;q[t++]=i-GW}
+    if(i<N-GW&&road[i+GW]&&!blk[i+GW]&&d[i+GW]>v){d[i+GW]=v;q[t++]=i+GW}}return d};
+const bDist=(b,d)=>{let m=1e9;for(const i of b.acc)if(d[i]<m)m=d[i];return m};
+// ---------- per-cell spread probability, with and without firebreak ----------
+const baseP=brk=>{const p=new Float32Array(N),d=new Uint8Array(N);for(let i=0;i<N;i++){let f=fuel[i];if(brk&&brkZone[i])f=0;
+  p[i]=f===5?.14*B[bId[i]].v:FUEL[f].p;d[i]=FUEL[f].d}return [p,d]};
+const PB=[baseP(false),baseP(true)];
+const DX=[-1,0,1,-1,1,-1,0,1],DY=[-1,-1,-1,0,0,1,1,1];
+const windF=(dirFrom,u)=>{const to=(dirFrom+180)*Math.PI/180,wx=Math.sin(to),wy=-Math.cos(to);
+  return DX.map((dx,k)=>{const l=Math.hypot(dx,DY[k]);return Math.exp(.13*u*(dx*wx+DY[k]*wy)/l)*(l>1?.7:1)})};
+// ---------- simulation ----------
+const newSim=brk=>({brk,st:new Uint8Array(N),tm:new Uint8Array(N),act:[],bb:new Uint8Array(B.length),nb:0,t:0,first:-1,burnt:0,home:Float32Array.from(B,b=>b.res),ez:new Float32Array(6),evac:0,exp:0,ts:[],blk:null,alert:-1,zc:[],zr:[],rt:null,now:null});
+const ignite=(s,i)=>{const [,d]=PB[s.brk?1:0];s.st[i]=1;s.tm[i]=Math.max(1,d[i]);s.act.push(i);s.burnt++;const b=bId[i];if(b>=0&&!s.bb[b]){s.bb[b]=1;s.nb++;if(s.first<0)s.first=s.t}};
+const step=(s,dir,u,dry,R)=>{const [p]=PB[s.brk?1:0],wf=windF(dir,u),to=(dir+180)*Math.PI/180,act=s.act;s.act=[];s.t++;
+  for(const i of act){const x=i%GW,y=(i-x)/GW,bi=bId[i];
+    for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const j=ny*GW+nx;if(s.st[j]||p[j]<=0)continue;
+      const pj=bi>=0&&bId[j]===bi?.7:p[j]*wf[k]*dry;if(R()<pj)ignite(s,j)}
+    const f=fuel[i];if((f===3||f===5)&&R()<.0035*u){const a=to+(R()-.5)*.7,dd=3+R()*u;const tx=Math.round(x+Math.sin(a)*dd),ty=Math.round(y-Math.cos(a)*dd);
+      if(tx>=0&&ty>=0&&tx<GW&&ty<GH){const j=ty*GW+tx;if(!s.st[j]&&p[j]>0&&R()<Math.min(1,p[j]*1.2*dry))ignite(s,j)}}
+    if(--s.tm[i]>0)s.act.push(i);else s.st[i]=2}};
+// ---------- state ----------
+const ui={dir:240,u:8,dry:1,brk:false,view:'fire',play:true,shel:false,alert:15,clear:30};
+let live=newSim(false),risk=null,riskJob=0,frontLog=[],sp=null,cut=0;
+const lowerCount=B.length;
+// ---------- render ----------
+const cv=$('cv'),ctx=cv.getContext('2d'),off=document.createElement('canvas');off.width=GW;off.height=GH;const octx=off.getContext('2d'),img=octx.createImageData(GW,GH);
+const bCol=b=>b.th?[198,160,72]:b.year<1930?[176,98,66]:b.year<1965?[168,128,104]:b.year<2012?[214,206,196]:[206,164,104];
+const rCol=c=>c===2?[215,48,31]:c===1?[242,158,46]:[160,184,162];
+const draw=()=>{const s=live,d=img.data,rv=ui.view==='risk'&&risk,sv=ui.view==='shel'&&sp,cov=sv?(ui.shel?sp.sc:sp.cc):null,cl=risk&&risk.cls;
+  for(let i=0;i<N;i++){let c,f=fuel[i];if(ui.brk&&brkZone[i])f=-1;
+    if(s.st[i]===1)c=Math.random()<.5?[255,96,24]:[255,204,64];
+    else if(s.st[i]===2)c=bId[i]>=0?[40,24,20]:[62,52,46];
+    else if(s.blk&&s.blk[i]&&road[i])c=[235,80,150];
+    else if(f===-1)c=(i%GW+((i/GW)|0))%2?[228,222,170]:[214,206,150];
+    else if(f===5){const b=B[bId[i]];c=rv?rCol(risk.cls[b.id]):sv?(b.site?[250,250,250]:cov[b.id]?[70,120,180]:cl[b.id]===2?[215,48,31]:[150,140,134]):bCol(b)}
+    else if(sv&&sp.blk[i])c=[240,130,110];
+    else{c=COL[f];if(rv||sv)c=c.map(v=>(v+230)/2.4)}
+    const o=i*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255}
+  octx.putImageData(img,0,0);
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(off,0,0,cv.width,cv.height);
+  // zones and shelter sites
+  const cw=cv.width/GW,chh=cv.height/GH;
+  if(sv){ctx.setLineDash([6*dpr,5*dpr]);ctx.strokeStyle='rgba(20,16,14,.6)';ctx.lineWidth=1.5*dpr;ctx.beginPath();
+    ctx.moveTo(112*cw,0);ctx.lineTo(112*cw,cv.height);ctx.moveTo(144*cw,0);ctx.lineTo(144*cw,cv.height);ctx.moveTo(Math.min(...edge)*cw-30*cw,56*chh);ctx.lineTo(cv.width,56*chh);ctx.stroke();ctx.setLineDash([])}
+  const act=activeSet();ctx.font=`600 ${11*dpr}px Inter,sans-serif`;ctx.textAlign='center';
+  for(const sh of SH){const b=sh.b,x0=b.x*cw,y0=b.y*chh,w=b.w*cw,h=b.h*chh,on=act.includes(sh);
+    ctx.fillStyle=s.bb[b.id]&&s.st[b.cells[0]]===2?'#281814':on?(ui.shel?'#e2491b':'#ffffff'):'rgba(255,255,255,.55)';ctx.fillRect(x0,y0,w,h);
+    ctx.strokeStyle='#14100e';ctx.lineWidth=1.5*dpr;ctx.strokeRect(x0,y0,w,h);
+    if(sp&&!sh.safe){ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0+w,y0+h);ctx.moveTo(x0+w,y0);ctx.lineTo(x0,y0+h);ctx.stroke()}
+    const lx=x0+w/2,ly=y0-4*dpr;ctx.fillStyle='rgba(20,16,14,.82)';ctx.fillRect(lx-12*dpr,ly-12*dpr,24*dpr,14*dpr);ctx.fillStyle='#fff';ctx.fillText('S'+sh.n,lx,ly-1*dpr)}
+  for(const b of SV){const x0=b.x*cw,y0=b.y*chh,w=b.w*cw,h=b.h*chh;ctx.fillStyle=s.bb[b.id]?'#281814':'#ffffff';ctx.fillRect(x0,y0,w,h);ctx.strokeStyle='#14100e';ctx.lineWidth=1.5*dpr;ctx.strokeRect(x0,y0,w,h);
+    const lx=x0+w/2,ly=y0-4*dpr;ctx.fillStyle='#1d4f91';ctx.fillRect(lx-9*dpr,ly-12*dpr,18*dpr,14*dpr);ctx.fillStyle='#fff';ctx.fillText(b.site[0],lx,ly-1*dpr)}
+  // scale bar 200 m
+  const px=cv.width/GW*20,y=cv.height-14*dpr,x=cv.width-px-14*dpr;ctx.fillStyle='rgba(20,16,14,.78)';ctx.fillRect(x-8*dpr,y-20*dpr,px+16*dpr,28*dpr);
+  ctx.fillStyle='#fff';ctx.fillRect(x,y,px,3*dpr);ctx.font=`${12*dpr}px Inter,sans-serif`;ctx.textAlign='center';ctx.fillText('200 m',x+px/2,y-5*dpr);
+  const mm=Math.floor(s.t*TICK/60);$('clock').textContent=`${String(Math.floor(mm/60)).padStart(2,'0')}:${String(mm%60).padStart(2,'0')}`;
+  $('rArea').textContent=`${(s.burnt*.01).toFixed(1)} ha`;$('rBld').textContent=`${s.nb} of ${lowerCount}`;
+  $('rFirst').textContent=s.first<0?'–':`after ${Math.round(s.first*TICK/60)} min`;
+  $('hint').style.display=s.act.length?'none':'';
+  $('rCut').textContent=`${cut} of ${RES}`;
+  const fl=frontLog;$('rSpd').textContent=fl.length>9?`${((fl[fl.length-1]-fl[fl.length-10])*10/ (9*TICK)*3.6).toFixed(1)} km/h`:'–'};
+new ResizeObserver(draw).observe(cv);
+// ---------- live loop ----------
+let acc=0,last=0;
+const loop=ts=>{if(ui.play&&live.act.length){acc+=ts-last;if(acc>90){acc=0;step(live,ui.dir,ui.u,ui.dry,Math.random);
+  let mx=0;for(const i of live.act){const x=i%GW;if(x>mx)mx=x}frontLog.push(mx);if(frontLog.length>40)frontLog.shift();if(live.t%3===0)liveUpdate(true)}}
+  if(!live.act.length&&ui.play&&live.t>0){ui.play=false;$('play').textContent='Play';$('play').disabled=true}
+  last=ts;draw();requestAnimationFrame(loop)};
+// ---------- shelters: live reach and suggested sites ----------
+const activeSet=()=>ui.shel&&sp&&sp.sug.length?sp.sug:SH.filter(s=>s.cur);
+const inG=(x,y)=>x>=0&&y>=0&&x<GW&&y<GH;
+const liveUpdate=adv=>{const L=live,blk=new Uint8Array(N),sl=Math.round(2+ui.u*.4),to=(ui.dir+180)*Math.PI/180,sx=Math.sin(to),sy=-Math.cos(to);
+  for(const i of L.act){const x=i%GW,y=(i-x)/GW;for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(inG(nx,ny))blk[ny*GW+nx]=1}
+    for(let r=2;r<=sl;r++){const tx=Math.round(x+sx*r),ty=Math.round(y+sy*r);if(inG(tx,ty))blk[ty*GW+tx]=1}}
+  L.blk=blk;
+  const open=activeSet().filter(s=>!L.bb[s.b.id]).flatMap(s=>s.b.acc),dS=bfs(open,blk),dE=bfs(open.concat(EXITS),blk);
+  cut=0;for(const b of B)if(!b.site&&!L.bb[b.id]&&bDist(b,dS)>REACH)cut+=b.res;
+  const min=L.t*TICK/60;if(L.alert<0&&L.t>0&&min>=ui.alert)L.alert=L.t;
+  const zr=Array(6).fill(false),zh=Array(6).fill(0),zn=Array(6).fill(0);
+  for(const b of B){if(b.site)continue;if(L.bb[b.id])zr[b.z]=true;const h=L.home[b.id];if(h<=0)continue;
+    if(L.bb[b.id]){L.exp+=h;L.ez[b.z]+=h;L.home[b.id]=0;continue}
+    const ok=bDist(b,dE)<1e9;
+    if(adv&&L.alert>=0&&ok){const lv=Math.min(h,b.res/ui.clear);L.home[b.id]-=lv;L.evac+=lv}
+    if(L.home[b.id]>0){zh[b.z]+=L.home[b.id];if(!ok)zn[b.z]+=L.home[b.id]}}
+  const zc=zh.map((h,z)=>h>0&&zn[z]>h/2);L.zr=zr;L.zc=zc;L.zh=zh;
+  let inCut=0,inReach=0,wait=0;for(let z=0;z<6;z++){if(zc[z])inCut+=zh[z];else if(zr[z])inReach+=zh[z];else wait+=zh[z]}
+  let br=0;for(let i=0;i<N;i++)if(road[i]&&blk[i])br++;
+  const dF=bfs(FS.acc,blk);let fd=1e9;
+  for(const i of L.act){const x=i%GW,y=(i-x)/GW;for(let yy=Math.max(0,y-2);yy<=Math.min(GH-1,y+2);yy++)for(let xx=Math.max(0,x-2);xx<=Math.min(GW-1,x+2);xx++){const v=dF[yy*GW+xx];if(v<fd)fd=v}}
+  const dH=bfs(HO.acc,blk);let hr=0,ht=0;for(const b of B){if(b.site||L.bb[b.id])continue;ht+=b.res;if(bDist(b,dH)<1e9)hr+=b.res}
+  L.rt={br,zc:zc.filter(Boolean).length,fd,hosp:ht?hr/ht:1,fs:!L.bb[FS.id],ho:!L.bb[HO.id]};L.now={inCut,inReach,wait};
+  if(adv)L.ts.push({min:Math.round(min),evacuated:Math.round(L.evac),exposed:Math.round(L.exp),homeCutOff:Math.round(inCut),homeFireZone:Math.round(inReach),homeOther:Math.round(wait),
+    blockedRoadKm:+(br*.01).toFixed(2),zonesCutOff:L.rt.zc,stationToFrontM:L.act.length&&fd<1e9?fd*10:null,hospitalReachShare:+L.rt.hosp.toFixed(3)});
+  renderPeople()};
+const CATS=[['evacuated','Evacuated','#4678b4'],['homeOther','At home, zone not reached','#b9b0a8'],['homeFireZone','At home, fire in zone','#f29e2e'],['homeCutOff','At home, zone cut off','#7a1a10'],['exposed','Still home when fire reached the building','#d7301f']];
+const renderPeople=()=>{const L=live,n=L.now,rt=L.rt,r=v=>Math.round(v).toLocaleString('en');
+  $('pEv').textContent=r(L.evac);$('pFz').textContent=r(n.inReach);$('pCut').textContent=r(n.inCut);$('pEx').textContent=r(L.exp);
+  $('qAlert').textContent=L.alert>=0?`sent at ${Math.round(L.alert*TICK/60)} min`:L.t?`in ${Math.max(0,Math.ceil(ui.alert-L.t*TICK/60))} min`:'–';
+  $('qRoad').textContent=`${(rt.br*.01).toFixed(2)} km`;$('qZone').textContent=`${rt.zc} of 6`;
+  $('qFire').textContent=!rt.fs?'Station lost':!L.act.length?'No fire burning':rt.fd<1e9?`Open, ${(rt.fd/100).toFixed(1)} km by road`:'No route';
+  $('qHosp').textContent=!rt.ho?'Hospital lost':`${Math.round(rt.hosp*100)}% of residents`;
+  $('pZ').tBodies[0].innerHTML=ZN.map((nm,z)=>{const res=B.reduce((a,b)=>a+(b.z===z?b.res:0),0),h=L.zh?L.zh[z]:res,ev=res-h-L.ez[z];
+    const st=L.zc[z]?'Cut off':L.alert>=0&&h<=0.5?'Cleared':L.zr[z]?'Fire in zone':L.alert<0?'Waiting for alert':'Leaving';
+    return `<tr><td data-l="Zone">${nm}</td><td class="n" data-l="Residents">${res}</td><td class="n" data-l="Evacuated">${r(ev)}</td><td class="n" data-l="Still home">${r(h)}</td><td data-l="Status"><b style="color:${L.zc[z]?'var(--hi)':L.zr[z]?'#c97a10':'inherit'}">${st}</b></td></tr>`}).join('');
+  drawChart()};
+const drawChart=()=>{const s=$('ch'),W=s.clientWidth,H=s.clientHeight,ts=live.ts,m={l:48,r:12,t:12,b:28};if(!W)return;
+  if(!ts.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Click the map to start a fire; the evacuation fills in minute by minute</text>`;return}
+  const xm=Math.max(60,ts[ts.length-1].min),X=v=>m.l+v/xm*(W-m.l-m.r),Y=v=>H-m.b-v/RES*(H-m.t-m.b);let base=ts.map(()=>0),o='';
+  for(const [k,,c] of CATS){const top=ts.map((q,i)=>base[i]+q[k]);o+=`<polygon fill="${c}" points="${ts.map((q,i)=>X(q.min)+','+Y(top[i])).concat(ts.map((q,i)=>X(q.min)+','+Y(base[i])).reverse()).join(' ')}"/>`;base=top}
+  const step=xm>120?30:15;for(let t=0;t<=xm;t+=step){if(W<520&&(t/step)%2)continue;o+=`<line x1="${X(t)}" x2="${X(t)}" y1="${H-m.b}" y2="${H-m.b+4}" stroke="currentColor" opacity=".5"/><text x="${X(t)}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${t} min</text>`}
+  for(const v of [0,Math.round(RES/2),RES])o+=`<text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${v.toLocaleString('en')}</text>`;
+  if(live.alert>=0){const ax=X(live.alert*TICK/60);o+=`<line x1="${ax}" x2="${ax}" y1="${m.t}" y2="${H-m.b}" stroke="currentColor" stroke-dasharray="4 4"/><text x="${ax+5}" y="${m.t+12}" font-size="12" fill="currentColor">Alert</text>`}
+  s.innerHTML=o};
+new ResizeObserver(drawChart).observe($('ch'));
+const shelterPlan=()=>{if(!risk)return;const cf=risk.cell[ui.brk?1:0],cls=ui.brk?risk.cls1:risk.cls0,pb=ui.brk?risk.pb:risk.p;
+  const blk=new Uint8Array(N);for(let i=0;i<N;i++)if(road[i]){const x=i%GW,y=(i-x)/GW;for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(nx>=0&&ny>=0&&nx<GW&&ny<GH&&cf[ny*GW+nx]>=.35){blk[i]=1;break}}}
+  for(const s of SH){s.p=pb[s.b.id];s.exp=!s.b.acc.some(i=>!blk[i]);s.safe=s.p<.35&&!s.exp}
+  const cover=set=>{const d=bfs(set.flatMap(s=>s.b.acc),blk);return B.map(b=>!b.site&&bDist(b,d)<=REACH)};
+  const score=c=>{let a=0,t=0;B.forEach((b,i)=>{if(c[i]){t+=b.res;if(cls[i]===2)a+=b.res}});return [a,t]};
+  const ok=SH.filter(s=>s.safe);let best=null;
+  for(let i=0;i<ok.length;i++)for(let j=i;j<ok.length;j++){const set=i===j?[ok[i]]:[ok[i],ok[j]],c=cover(set),sc=score(c);
+    if(!best||sc[0]>best.sc[0]||(sc[0]===best.sc[0]&&sc[1]>best.sc[1]))best={set,c,sc}}
+  const cur=SH.filter(s=>s.cur),cc=cover(cur.filter(s=>s.safe));let atRisk=0;B.forEach((b,i)=>{if(cls[i]===2)atRisk+=b.res});
+  sp={blk,cls,cc,cs:score(cc),sug:best?best.set:[],sc:best?best.c:cc,ss:best?best.sc:[0,0],atRisk};$('shel').disabled=!sp.sug.length;liveUpdate(false);renderShelters()};
+const renderShelters=()=>{const S=sp,pc=(a,t)=>t?Math.round(a/t*100)+'%':'–';
+  $('shH').textContent=S.atRisk?`Today's shelters reach ${S.cs[0]} of ${S.atRisk} residents of high-risk homes; two better-placed sites would reach ${S.ss[0]}`:`No homes at high risk under these conditions; shelters still reach ${S.cs[1]} of ${RES} residents`;
+  $('shSub').textContent=`Within ${REACH*10} m on roads the fire does not threaten. Today's shelters cover ${S.cs[1]} of ${RES} residents in total; the suggested sites cover ${S.ss[1]}.`;
+  $('zT').tBodies[0].innerHTML=ZN.map((n,z)=>{let r=0,a=0,c0=0,c1=0;B.forEach((b,i)=>{if(b.z!==z)return;r+=b.res;if(S.cls[i]===2)a+=b.res;if(S.cc[i])c0+=b.res;if(S.sc[i])c1+=b.res});
+    return `<tr><td data-l="Zone">${n}</td><td class="n" data-l="Residents">${r}</td><td class="n" data-l="In high-risk homes">${a}</td><td class="n" data-l="Covered today">${pc(c0,r)}</td><td class="n" data-l="With suggested">${pc(c1,r)}</td></tr>`}).join('');
+  $('sT').tBodies[0].innerHTML=SH.map(s=>{const sug=S.sug.includes(s),st=!s.safe?(s.p>=.35?`Unsafe: burns in ${Math.round(s.p*100)}% of fires`:'Unsafe: access roads exposed'):sug?'Suggested':s.cur?'Current shelter':'Candidate';
+    return `<tr><td data-l="Site">S${s.n}</td><td data-l="Type">${s.b.site}</td><td data-l="Zone">${ZN[s.b.z]}</td><td data-l="Status"><b style="color:${!s.safe?'var(--hi)':sug?'var(--fire)':'inherit'}">${st}</b>${s.cur&&st!=='Current shelter'?' (current)':''}</td></tr>`}).join('')};
+const startFire=(x,y)=>{for(let k=-1;k<4;k++){const i=k<0?y*GW+x:(y+DY[k])*GW+x+DX[k];if(i>=0&&i<N&&!live.st[i]&&PB[ui.brk?1:0][0][i]>0)ignite(live,i)}ui.play=true;$('play').textContent='Pause';$('play').disabled=false};
+const resetFire=()=>{live=newSim(ui.brk);frontLog=[];ui.play=false;$('play').textContent='Play';$('play').disabled=true;liveUpdate(false)};
+$('fig').addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*GW),y=Math.floor((e.clientY-r.top)/r.height*GH);
+  if(ui.view!=='fire')setView('fire');startFire(Math.max(1,Math.min(GW-2,x)),Math.max(1,Math.min(GH-2,y)))});
+// ---------- risk assessment (Monte Carlo) ----------
+const RUNS=20;
+const runRisk=()=>{const job=++riskJob,cnt=[new Float32Array(B.length),new Float32Array(B.length)],cell=[new Float32Array(N),new Float32Array(N)],lost=[0,0];let r=0;
+  const params=[ui.dir,ui.u,ui.dry];$('progT').textContent='Risk assessment: running';
+  const chunk=()=>{if(job!==riskJob)return;const t0=performance.now();
+    while(r<RUNS*2&&performance.now()-t0<30){const brk=r%2,run=r>>1;seed=1000+run*7919;
+      let ix,iy,tries=0;do{ix=4+Math.floor(rnd()*44);iy=4+Math.floor(rnd()*(GH-8));tries++}while((fuel[iy*GW+ix]===7||fuel[iy*GW+ix]===6)&&tries<50);
+      seed=5000+r*104729;const s=newSim(!!brk);ignite(s,iy*GW+ix);while(s.act.length&&s.t<540)step(s,...params,rnd);
+      for(let b=0;b<B.length;b++)cnt[brk][b]+=s.bb[b];for(let i=0;i<N;i++)if(s.st[i])cell[brk][i]+=1/RUNS;lost[brk]+=s.nb;r++}
+    $('prog').style.width=`${r/(RUNS*2)*100}%`;
+    if(r<RUNS*2){requestAnimationFrame(chunk);return}
+    const pr=cnt.map(a=>Array.from(a,v=>v/RUNS)),cl=p=>p>=.35?2:p>=.1?1:0;
+    risk={p:pr[0],pb:pr[1],cls:(ui.brk?pr[1]:pr[0]).map(cl),cls0:pr[0].map(cl),cls1:pr[1].map(cl),cell,lost:lost.map(v=>v/RUNS)};
+    $('progT').textContent=`Risk assessment: ${RUNS} fires per scenario, wind ${compass(params[0])} ${params[1]} m/s`;showRisk();shelterPlan()};
+  chunk()};
+const showRisk=()=>{const R=risk,hi=R.cls0.filter(c=>c===2).length,hib=R.cls1.filter(c=>c===2).length,g=R.lost[0]-R.lost[1];
+  $('kTot').textContent=B.length;$('kHi').textContent=hi;$('kHiB').textContent=hib;
+  $('kGain').textContent=g>=0?`${g.toFixed(1)}`:`+${(-g).toFixed(1)}`;
+  $('kGainL').textContent=`fewer buildings lost per fire with the firebreak (${R.lost[0].toFixed(1)} → ${R.lost[1].toFixed(1)})`;
+  const tagC=['#6f8f72','#c97a10','#d7301f'],tagN=['Low','Medium','High'];
+  const rows=B.map(b=>({b,p:R.p[b.id],pb:R.pb[b.id]})).sort((a,c)=>c.p-a.p||c.b.v-a.b.v).slice(0,10);
+  $('tbl').tBodies[0].innerHTML=rows.map(({b,p,pb})=>{const c=p>=.35?2:p>=.1?1:0;return `<tr><td data-l="Building">B-${String(b.id).padStart(3,'0')}</td><td class="n" data-l="Built">${b.year}</td><td data-l="Construction">${b.mat}</td><td class="n" data-l="Burn chance">${Math.round(p*100)}%</td><td class="n" data-l="With firebreak">${Math.round(pb*100)}%</td><td data-l="Rating"><span class="tag" style="background:${tagC[c]}">${tagN[c]}</span></td></tr>`}).join('')};
+// ---------- controls ----------
+const compass=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
+const bft=u=>[0.3,1.6,3.4,5.5,8,10.8,13.9,17.2,20.8].findIndex(v=>u<v);
+let deb;
+const sync=(rerun)=>{$('wdirO').textContent=`${compass(ui.dir)} ${ui.dir}°`;$('wspdO').textContent=`${ui.u} m/s, Bft ${bft(ui.u)}`;
+  $('windTxt').textContent=`${compass(ui.dir)} ${ui.u} m/s`;$('arrow').setAttribute('transform',`rotate(${ui.dir+180})`);
+  if(rerun){clearTimeout(deb);$('progT').textContent='Risk assessment: conditions changed, rerunning';deb=setTimeout(runRisk,350)}};
+$('wdir').oninput=e=>{ui.dir=+e.target.value;sync(true)};
+$('wspd').oninput=e=>{ui.u=+e.target.value;sync(true)};
+$('dry').onchange=e=>{ui.dry=+e.target.value;sync(true)};
+$('brk').onchange=e=>{ui.brk=e.target.checked;live.brk=ui.brk;if(risk){risk.cls=ui.brk?risk.cls1:risk.cls0;shelterPlan()}};
+$('shel').onchange=e=>{ui.shel=e.target.checked;liveUpdate(false)};
+$('alert').onchange=e=>{ui.alert=+e.target.value;liveUpdate(false)};
+$('clear').onchange=e=>{ui.clear=+e.target.value};
+$('copyRun').onclick=()=>{const t=JSON.stringify({wind:{fromDeg:ui.dir,speed:ui.u},dryness:ui.dry,firebreak:ui.brk,suggestedShelters:ui.shel,alertMin:ui.alert,zoneClearMin:ui.clear,steps:live.ts});
+  navigator.clipboard.writeText(t).then(()=>{$('copyMsg').textContent=`Copied ${live.ts.length} minutes`},()=>{$('copyMsg').textContent='Copy was blocked by the browser'})};
+const setView=v=>{ui.view=v;for(const [id,k] of [['vFire','fire'],['vRisk','risk'],['vShel','shel']])$(id).setAttribute('aria-pressed',v===k);legend()};
+$('vFire').onclick=()=>setView('fire');$('vRisk').onclick=()=>setView('risk');$('vShel').onclick=()=>setView('shel');
+$('play').onclick=()=>{if(!live.act.length)return;ui.play=!ui.play;$('play').textContent=ui.play?'Pause':'Play'};
+$('reset').onclick=resetFire;
+const sw=c=>`rgb(${c.join(',')})`;
+const legend=()=>{const it=ui.view==='shel'?[['Home within reach of a shelter',[70,120,180]],['High-risk home out of reach',[215,48,31]],['Other home out of reach',[150,140,134]],['Road threatened by fire',[240,130,110]],['Shelter site',[250,250,250]]]:ui.view==='risk'?[['High risk',[215,48,31]],['Medium',[242,158,46]],['Low',[160,184,162]],['Burning',[255,140,40]]]:
+  [['Heather',COL[1]],['Grass',COL[2]],['Pine',COL[3]],['Gardens',COL[4]],['Old brick',[176,98,66]],['Post-war',[168,128,104]],['1965–2011',[214,206,196]],['Timber frame',[206,164,104]],['Thatched',[198,160,72]],['Burning',[255,140,40]],['Burnt',[40,24,20]],['Road blocked by fire or smoke',[235,80,150]]];
+  $('legend').innerHTML=it.map(([n,c])=>`<span><i style="background:${sw(c)}"></i>${n}</span>`).join('')};
+$('chLeg').innerHTML=CATS.map(([,n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('');
+$('matT').tBodies[0].innerHTML=MAT.map(m=>`<tr><td>${!m[0]?'before '+m[1]:m[1]>2099?m[0]+' on':m[0]+'–'+(m[1]-1)}</td><td>${m[2]}</td><td class="n">${m[3].toFixed(2)}</td></tr>`).join('')+'<tr><td>any</td><td>Thatched roof (riet)</td><td class="n">1.00</td></tr>';
+// ---------- boot ----------
+legend();sync(false);$('kTot').textContent=B.length;resetFire();runRisk();requestAnimationFrame(t=>{last=t;loop(t)});
+}
+</script>
+</body>
+</html>
