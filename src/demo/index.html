@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>City-Scale Fire Simulator</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>City-Scale Fire Simulator</h1>
+      <p class="area" id="areaName"></p>
+    </div>
+    <p class="mission">How does a city-level plan change what a wildfire does to <b>homes</b>,
+      <b>routes</b> and <b>people</b>, today and in 2050?</p>
+    <button class="badge" id="aboutBtn" title="Assumptions, limits and data sources">Simplified model · open data · does not predict a real fire ⓘ</button>
+  </header>
+
+  <aside class="controls" aria-label="Scenario controls">
+    <section>
+      <h2><span class="step">1</span>Weather</h2>
+      <div class="seg" role="group" aria-label="Climate">
+        <button data-climate="today" aria-pressed="true">Today</button>
+        <button data-climate="2050" aria-pressed="false">2050 <small>provisional</small></button>
+      </div>
+      <label class="slider">Day <output id="dayOut"></output>
+        <input type="range" id="day" min="0" max="364" step="1">
+      </label>
+      <label class="slider">Hour <output id="hourOut"></output>
+        <input type="range" id="hour" min="0" max="23" step="1">
+      </label>
+      <div class="chips">
+        <button class="chip" id="pickHottest">Hottest hour</button>
+        <button class="chip" id="pickWorst">Worst fire weather</button>
+      </div>
+      <p class="readout" id="weatherReadout"></p>
+    </section>
+
+    <section>
+      <h2><span class="step">2</span>Ignition</h2>
+      <div class="seg" role="group" aria-label="Ignition mode">
+        <button data-mode="point" aria-pressed="true">Point</button>
+        <button data-mode="line" aria-pressed="false">Fire line (drag)</button>
+      </div>
+      <label class="slider" id="radiusRow">Radius <output id="radiusOut"></output>
+        <input type="range" id="radius" min="50" max="1500" step="50">
+      </label>
+      <div class="row">
+        <button class="btn" id="example">Load example</button>
+        <button class="btn ghost" id="clear">Clear</button>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step">3</span>City-level plan <small>provisional</small></h2>
+      <div id="planMeasures" class="checks"></div>
+    </section>
+
+    <section>
+      <h2><span class="step">4</span>Model settings</h2>
+      <div class="seg" role="group" aria-label="Model settings">
+        <button data-settings="default" aria-pressed="true">Default</button>
+        <button data-settings="advanced" aria-pressed="false">Advanced</button>
+      </div>
+      <p class="hintline" id="settingsHint"></p>
+      <div id="advanced" hidden>
+        <div id="advSliders"></div>
+        <button class="btn ghost small" id="advReset">Reset to defaults</button>
+      </div>
+    </section>
+  </aside>
+
+  <main class="mapwrap">
+    <div id="map" aria-label="Map"></div>
+    <div class="mapcard showing">
+      <span>Showing</span>
+      <div class="seg" role="group" aria-label="Map shows">
+        <button data-view="off" aria-pressed="false"><i class="sw" style="background:#257de0"></i>Plan off</button>
+        <button data-view="on" aria-pressed="true"><i class="sw" style="background:#00b894"></i>Plan on</button>
+      </div>
+    </div>
+    <div class="mapcard views">
+      <h3>Map view</h3>
+      <div id="viewRadios" class="radios" role="radiogroup" aria-label="Map view"></div>
+      <details>
+        <summary>Layers</summary>
+        <div class="checks" id="layerChecks"></div>
+      </details>
+    </div>
+    <details class="mapcard legend" id="legendBox" open>
+      <summary>Legend</summary>
+      <div id="legend"></div>
+    </details>
+    <div class="hover" id="hover" role="status"></div>
+    <div class="hint" id="hint">Click the map to start a fire, or press <b>Load example</b>.</div>
+  </main>
+
+  <section class="panels" aria-label="Outcomes">
+    <div class="series-key"><span><i class="sw" style="background:#257de0"></i>Plan off</span>
+      <span><i class="sw" style="background:#00b894"></i>Plan on</span><span class="at" id="panelTime"></span></div>
+    <article class="panel" id="p-homes">
+      <h2>Homes <span class="q">lost or damaged</span></h2>
+      <div class="kpis"></div><div class="chart"></div>
+    </article>
+    <article class="panel" id="p-routes">
+      <h2>Routes <span class="q">road closed by fire</span></h2>
+      <div class="kpis"></div><div class="chart"></div>
+    </article>
+    <article class="panel" id="p-people">
+      <h2>People <span class="q">not evacuated in time</span></h2>
+      <div class="kpis"></div><div class="chart"></div>
+    </article>
+  </section>
+
+  <footer class="timeline" aria-label="Timeline">
+    <button class="play" id="play" aria-label="Play">▶</button>
+    <span class="clock" id="clock">T+00:00</span>
+    <input type="range" id="time" min="0" max="720" step="1" value="0" aria-label="Time since ignition">
+    <label class="speed">Duration
+      <select id="duration"></select>
+    </label>
+    <label class="speed">Speed
+      <select id="speed">
+        <option value="10">10 min/s</option>
+        <option value="30" selected>30 min/s</option>
+        <option value="60">1 h/s</option>
+        <option value="120">2 h/s</option>
+        <option value="240">4 h/s</option>
+      </select>
+    </label>
+    <button class="btn" id="summaryBtn">Outcome summary</button>
+  </footer>
+
+  <dialog id="summary" aria-labelledby="summaryTitle">
+    <div class="dlg">
+      <h2 id="summaryTitle">Outcome after 12 hours</h2>
+      <p class="headline" id="summaryHeadline"></p>
+      <table id="summaryTable"></table>
+      <p class="limits" id="summaryNote"></p>
+      <form method="dialog"><button class="btn">Close</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <div class="dlg">
+      <h2 id="aboutTitle">About the model</h2>
+      <p class="limits">A simplified model on open data, with provisional assumptions. It shows how a
+        city could prepare; it does not predict a real fire.</p>
+      <h3>How it works</h3>
+      <ul id="method"></ul>
+      <h3>Data used</h3>
+      <ul id="sources"></ul>
+      <h3>Assumptions</h3>
+      <ul id="assumptions"></ul>
+      <h3>Not in the model</h3>
+      <ul id="leftout"></ul>
+      <form method="dialog"><button class="btn">Close</button></form>
+    </div>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="../../data/demo/demo_data.js"></script>
+  <script src="sim.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
