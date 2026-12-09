@@ -40,6 +40,15 @@ check('firebreak lowers the number of high-risk buildings', () => {
   const hi = SIM.risk.cls0.filter(c => c === 2).length, hib = SIM.risk.cls1.filter(c => c === 2).length;
   assert(hib < hi, `with firebreak ${hib}, without ${hi}`);
 });
+check('averaged people outcome: firebreak and an earlier alert both lower it', () => {
+  const [off, on] = SIM.risk.ppl;
+  assert(on < off, `with firebreak ${on}, without ${off}`);
+  els.alert.onchange({ target: { value: '5' } });
+  const early = SIM.risk.ppl[0];
+  els.alert.onchange({ target: { value: '15' } });
+  assert(early < off, `alert 5 min ${early}, 15 min ${off}`);
+  console.log(`    still home when fire arrives, per fire: ${off.toFixed(0)} -> ${on.toFixed(0)} with firebreak; ${early.toFixed(0)} with a 5-min alert`);
+});
 check('shelter suggestion picks safe sites only', () => {
   assert(SIM.sp && SIM.sp.sug.length > 0, 'no suggestion');
   assert(SIM.sp.sug.every(s => s.safe));
