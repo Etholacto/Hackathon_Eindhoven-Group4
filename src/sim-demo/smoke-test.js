@@ -7,11 +7,11 @@ const assert = require('assert');
 
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.split('<script>').pop().split('</script>')[0];
-js = js.replace(/\}\s*$/, ';globalThis.SIM={get live(){return live},get risk(){return risk},get sp(){return sp},ui,B,SH,SV,RES};}');
+js = js.replace(/\}\s*$/, ';globalThis.SIM={get live(){return live},get risk(){return risk},get sp(){return sp},ui,B,SH,SV,RES,newSim,ignite,step,GW};}');
 
 const el = () => ({
   style: {}, textContent: '', innerHTML: '', disabled: false,
-  setAttribute() {}, addEventListener(t, f) { this._click = f },
+  setAttribute(a, b) { this[a] = b }, addEventListener(t, f) { this._click = f },
   getContext: () => new Proxy({}, { get: (t, k) => k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {} }),
   getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 550 }),
   clientWidth: 900, clientHeight: 260, tBodies: [{ innerHTML: '' }],
@@ -32,6 +32,30 @@ const check = (name, fn) => { fn(); console.log('ok  ' + name) };
 
 frames(3000); // let the risk assessment finish
 
+check('wind pushes the fire downwind (wind direction is where it comes from)', () => {
+  const { newSim, ignite, step, GW } = SIM;
+  for (const [from, ax, sign] of [[270, 'x', 1], [90, 'x', -1], [180, 'y', -1], [0, 'y', 1]]) {
+    let sum = 0, n = 0;
+    for (let r = 0; r < 5; r++) {
+      const s = newSim(false); ignite(s, 55 * GW + 40);
+      while (s.act.length && s.t < 45) step(s, from, 10, 1, Math.random);
+      for (let i = 0; i < s.st.length; i++) if (s.st[i]) { sum += ax === 'x' ? i % GW - 40 : Math.floor(i / GW) - 55; n++ }
+    }
+    assert(sign * sum / n > 5, `wind from ${from}: centroid shift ${sum / n} cells on ${ax}`);
+  }
+});
+check('the head fire runs faster in stronger wind', () => {
+  const { newSim, ignite, step, GW } = SIM;
+  const head = u => { let d = 0; for (let r = 0; r < 5; r++) { const s = newSim(false); for (let y = 50; y < 61; y++) ignite(s, y * GW + 3);
+    while (s.act.length && s.t < 30) step(s, 270, u, 1, Math.random); let mx = 3; for (let i = 0; i < s.st.length; i++) { const x = i % GW; if (s.st[i] && x < 75 && x > mx) mx = x } d += mx - 3 } return d / 5 };
+  const calm = head(0), windy = head(10);
+  assert(windy > calm * 1.5, `head fire moved ${calm} cells at 0 m/s, ${windy} at 10 m/s`);
+});
+check('wind arrow points downwind', () => {
+  els.wdir.oninput({ target: { value: '225' } });
+  assert.strictEqual(els.arrow.transform, 'rotate(225)'); // the arrow is drawn pointing south, so 225 deg clockwise points north-east
+  els.wdir.oninput({ target: { value: '240' } });
+});
 check('risk assessment finishes and rates every building', () => {
   assert(SIM.risk, 'risk is null');
   assert.strictEqual(SIM.risk.p.length, SIM.B.length);
