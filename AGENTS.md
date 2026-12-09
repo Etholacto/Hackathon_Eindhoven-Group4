@@ -7,7 +7,7 @@ This repository is one team's hackathon project. The team works in it together, 
 - **Code**: `src/`.
 - **Data**: `data/`. Large files go through Git LFS.
 - **Knowledge**: `docs/`, an Obsidian vault. Start at `docs/index.md`; the mission or project is at its top.
-- **Tasks**: the issue tracker in `docs/agents/issue-tracker.md`; by default, local Markdown files in `.scratch/`.
+- **Tasks**: Linear, team `TEN` (Group 4). See `docs/agents/issue-tracker.md`.
 
 ## Working together
 
@@ -25,7 +25,7 @@ Secrets stay in your password manager or environment, never in files, issues or 
 
 ### Issue tracker
 
-Local Markdown files in `.scratch/`. See `docs/agents/issue-tracker.md`. To switch to Linear: move `docs/agents/issue-tracker-linear.md` over `issue-tracker.md`, fill in the team, and update this line and **Tasks** above.
+Linear, team `TEN` (Group 4), through the Linear MCP server. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
