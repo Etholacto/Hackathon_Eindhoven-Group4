@@ -1,0 +1,13 @@
+{
+ "name": "rothermel",
+ "note": "Rothermel (1972) eq. 52 in mapped vegetation; built-up cells keep the calibrated empirical rate, and open land too unless rothOpen. Sweeps the rate multiplier, live fuel moisture, the wind turn and open land.",
+ "grid": {
+  "spreadModel": ["rothermel"],
+  "rothOpen": [false, true],
+  "rothMult": [0.25, 0.5, 1, 1.5, 2],
+  "liveMoist": [0.6, 0.9, 1.2],
+  "windVeer": [-45, -30, 0],
+  "spreadMult": [2.5], "windCoef": [0.2], "slopeCoef": [3.533], "windFloor": [1.0],
+  "urbanR0": [0.15], "openR0": [0.2]
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "spreadModel": "rothermel",
+ "rothOpen": false,
+ "rothMult": 1,
+ "liveMoist": 1.2,
+ "windVeer": -45,
+ "spreadMult": 2.5,
+ "windCoef": 0.2,
+ "slopeCoef": 3.533,
+ "windFloor": 1,
+ "urbanR0": 0.15,
+ "openR0": 0.2,
+ "scores": "spreadModel=rothermel rothOpen=false rothMult=1 liveMoist=1.2 windVeer=-45 spreadMult=2.5 windCoef=0.2 slopeCoef=3.533 windFloor=1 urbanR0=0.15 openR0=0.2\n      J=0.980 overlap by day 38%/74%/78% dayMatch=47% areaErr=0.17 outside54=1640 ha destroyedHit=62% intactHit=7% | ha end 7/8/9 Jan, T+96h: 1259 / 4410 / 6387 / 8630"
+}

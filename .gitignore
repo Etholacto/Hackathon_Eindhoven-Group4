@@ -19,3 +19,6 @@ node_modules/
 __pycache__/
 .DS_Store
 Thumbs.db
+
+# raw OSM extracts (the SoCal one is 674 MB, over GitHub's 100 MB limit); rebuild the cut with src/osm_extract.py
+data/calibration/osm/*.osm.pbf

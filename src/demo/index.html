@@ -4,21 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>City-Scale Fire Simulator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <h1>City-Scale Fire Simulator</h1>
-      <p class="area" id="areaName"></p>
-    </div>
-    <p class="mission">How does a city-level plan change what a wildfire does to <b>homes</b>,
-      <b>routes</b> and <b>people</b>, today and in 2050?</p>
-    <button class="badge" id="aboutBtn" title="Assumptions, limits and data sources">Simplified model · open data · does not predict a real fire ⓘ</button>
+    <button class="burger" id="menuBtn" aria-label="Scenario menu" aria-controls="controls" aria-expanded="true" title="Show or hide the scenario menu">
+      <span></span><span></span><span></span>
+    </button>
+    <h1>City-Scale Fire Simulator</h1>
   </header>
 
-  <aside class="controls" aria-label="Scenario controls">
+  <aside class="controls" id="controls" aria-label="Scenario controls">
+    <section class="placebox">
+      <h2>Place</h2>
+      <select id="placeSel" aria-label="Study area"></select>
+    </section>
+
     <section>
       <h2><span class="step">1</span>Weather</h2>
       <div class="seg" role="group" aria-label="Climate">
@@ -34,6 +37,7 @@
       <div class="chips">
         <button class="chip" id="pickHottest">Hottest hour</button>
         <button class="chip" id="pickWorst">Worst fire weather</button>
+        <button class="chip" id="pickEvent" hidden>Real fire</button>
       </div>
       <p class="readout" id="weatherReadout"></p>
     </section>
@@ -45,7 +49,7 @@
         <button data-mode="line" aria-pressed="false">Fire line (drag)</button>
       </div>
       <label class="slider" id="radiusRow">Radius <output id="radiusOut"></output>
-        <input type="range" id="radius" min="50" max="1500" step="50">
+        <input type="range" id="radius" min="1" max="20" step="1">
       </label>
       <div class="row">
         <button class="btn" id="example">Load example</button>
@@ -70,6 +74,10 @@
         <button class="btn ghost small" id="advReset">Reset to defaults</button>
       </div>
     </section>
+
+    <section>
+      <button class="linkbtn" id="aboutBtn">About the model, its data and limits ⓘ</button>
+    </section>
   </aside>
 
   <main class="mapwrap">
@@ -84,6 +92,11 @@
     <div class="mapcard views">
       <h3>Map view</h3>
       <div id="viewRadios" class="radios" role="radiogroup" aria-label="Map view"></div>
+      <h3 class="sub">Background</h3>
+      <div class="seg" role="group" aria-label="Background map">
+        <button data-basemap="satellite" aria-pressed="true">Satellite</button>
+        <button data-basemap="light" aria-pressed="false">Map</button>
+      </div>
       <details>
         <summary>Layers</summary>
         <div class="checks" id="layerChecks"></div>
@@ -93,6 +106,7 @@
       <summary>Legend</summary>
       <div id="legend"></div>
     </details>
+    <div class="mapcard windcard" id="windCard" aria-label="Weather at the timeline's time"></div>
     <div class="hover" id="hover" role="status"></div>
     <div class="hint" id="hint">Click the map to start a fire, or press <b>Load example</b>.</div>
   </main>
@@ -103,13 +117,14 @@
     <article class="panel" id="p-homes">
       <h2>Homes <span class="q">lost or damaged</span></h2>
       <div class="kpis"></div><div class="chart"></div>
+      <div class="linekey"><span><i class="ln"></i>Lost</span><span><i class="ln dash"></i>Damaged</span></div>
     </article>
     <article class="panel" id="p-routes">
       <h2>Routes <span class="q">road closed by fire</span></h2>
       <div class="kpis"></div><div class="chart"></div>
     </article>
     <article class="panel" id="p-people">
-      <h2>People <span class="q">not evacuated in time</span></h2>
+      <h2>People <span class="q">evacuated in time</span></h2>
       <div class="kpis"></div><div class="chart"></div>
     </article>
   </section>
@@ -139,6 +154,7 @@
       <p class="headline" id="summaryHeadline"></p>
       <table id="summaryTable"></table>
       <p class="limits" id="summaryNote"></p>
+      <p class="calib" id="summaryCalib" hidden></p>
       <form method="dialog"><button class="btn">Close</button></form>
     </div>
   </dialog>
@@ -161,8 +177,22 @@
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="../../data/demo/demo_data.js"></script>
-  <script src="sim.js"></script>
-  <script src="app.js"></script>
+  <script src="../../data/demo/places.js"></script>
+  <script>
+    // load the chosen place's data (?place=<id>), then the model and the dashboard, in order
+    (() => {
+      const id = new URLSearchParams(location.search).get("place");
+      window.DEMO_PLACE = DEMO_PLACES.find(p => p.id === id) || DEMO_PLACES[0];
+      // the footprints file is optional: without it the map draws a dot per building
+      const fp = "../../data/demo/" + DEMO_PLACE.file.replace(/\.js$/, "_footprints.js");
+      for (const src of ["../../data/demo/" + DEMO_PLACE.file, fp, "sim.js", "app.js"]) {
+        const s = document.createElement("script");
+        s.src = src; s.async = false;
+        if (src.startsWith("../") && src !== fp) s.onerror = () => { document.getElementById("hint").innerHTML =
+          `No data for <b>${DEMO_PLACE.name}</b> yet: run <code>build_demo_data.py --place ${DEMO_PLACE.id}</code>.`; };
+        document.body.appendChild(s);
+      }
+    })();
+  </script>
 </body>
 </html>
