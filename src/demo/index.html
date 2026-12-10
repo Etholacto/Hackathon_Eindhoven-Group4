@@ -6,13 +6,14 @@
   <title>City-Scale Fire Simulator</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
+  <script>/* the saved mode, before the first paint */ try { if (localStorage.getItem("fire-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}</script>
 </head>
 <body>
   <header class="top">
     <button class="iconbtn menu-btn" id="menuBtn" aria-controls="menu" aria-expanded="false" aria-label="Scenario settings">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <div class="brand">
-      <span class="mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-6.6 0-3.1-2-5.4-3.6-7.2-.4 1.7-1.3 2.9-2.6 3.5.3-3.4-1-6.6-3.8-8.7.1 3.1-1.6 5.3-3.1 7.3C4.8 12 5 13.6 5 15.4 5 19.3 8 22 12 22z"/><path d="M12 22c-1.7 0-3-1.2-3-2.9 0-1.6 1.2-2.6 2.2-3.8.3 1 .9 1.6 1.7 1.9.5-.8.6-1.7.4-2.6 1.1.9 1.7 2.4 1.7 4 0 2-1.3 3.4-3 3.4z"/></svg></span>
+      <button class="mark" id="themeBtn" aria-pressed="false" aria-label="Light mode"><svg class="icon flame" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-6.6 0-3.1-2-5.4-3.6-7.2-.4 1.7-1.3 2.9-2.6 3.5.3-3.4-1-6.6-3.8-8.7.1 3.1-1.6 5.3-3.1 7.3C4.8 12 5 13.6 5 15.4 5 19.3 8 22 12 22z"/><path d="M12 22c-1.7 0-3-1.2-3-2.9 0-1.6 1.2-2.6 2.2-3.8.3 1 .9 1.6 1.7 1.9.5-.8.6-1.7.4-2.6 1.1.9 1.7 2.4 1.7 4 0 2-1.3 3.4-3 3.4z"/></svg></button>
       <div>
         <h1>City-Scale Fire Simulator</h1>
         <p class="area" id="areaName"></p>
@@ -21,7 +22,8 @@
     <div class="status" id="status" aria-label="Incident status">
       <div class="stat"><span class="lab"><i class="live" id="liveDot" aria-hidden="true"></i>Elapsed</span>
         <span class="val" id="sElapsed">T+00:00</span></div>
-      <div class="stat" id="stHomes"><span class="lab">Homes lost or damaged</span><span class="val" id="sHomes">–</span></div>
+      <div class="stat" id="stLost"><span class="lab">Homes lost</span><span class="val" id="sLost">–</span></div>
+      <div class="stat" id="stDamaged"><span class="lab">Homes damaged</span><span class="val" id="sDamaged">–</span></div>
       <div class="stat" id="stRoad"><span class="lab">Road closed</span><span class="val" id="sRoad">–</span></div>
       <div class="stat" id="stPeople"><span class="lab">People not evacuated</span><span class="val" id="sPeople">–</span></div>
       <div class="stat" id="stExits"><span class="lab">Exit roads open</span><span class="val" id="sExits">–</span></div>
@@ -128,8 +130,12 @@
         <div class="debrief-side">
           <button class="btn ghost" id="replayBtn">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Replay</button>
-          <div class="series-key"><span><i class="sw" style="background:#257de0"></i>Plan off</span>
-            <span><i class="sw" style="background:#00b894"></i>Plan on</span><span class="at" id="panelTime"></span></div>
+          <div class="series-key">
+            <div class="seg" role="group" aria-label="Plan shown">
+              <button data-view="off" aria-pressed="false"><i class="sw" style="background:#257de0"></i>Plan off</button>
+              <button data-view="on" aria-pressed="true"><i class="sw" style="background:#00b894"></i>Plan on</button>
+            </div>
+            <span class="at" id="panelTime"></span></div>
         </div>
       </header>
       <div class="debrief-body">
@@ -176,7 +182,7 @@
         <option value="240">4 h/s</option>
       </select>
     </label>
-    <button class="btn toggle" id="summaryBtn" aria-pressed="false" disabled title="Available when the run reaches its end">
+    <button class="btn toggle" id="summaryBtn" aria-pressed="false" disabled title="Start a fire to see results">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Results</button>
   </footer>
 

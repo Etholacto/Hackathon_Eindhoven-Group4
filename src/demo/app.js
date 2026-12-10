@@ -407,8 +407,8 @@
   // ---------------------------------------------------------------- simulation
   let stamp = 0;
   function runAll() {
-    setReady(false);
-    if (!st.ignition) { st.R = { off: null, on: null }; buildCharts(); refresh(); return; }
+    if (!st.ignition) {
+      setReady(false); st.R = { off: null, on: null }; buildCharts(); refresh(); return; }
     const wx = Sim.weatherFor(st.climate, baseWeather());
     const t0 = performance.now(), p = params();
     st.R.off = Sim.run(P, { wx, ignition: st.ignition, plan: { belt: false, warning: false, units: false }, params: p, hours: st.hours });
@@ -416,6 +416,7 @@
     st.R.off.stamp = st.R.on.stamp = ++stamp;
     console.log(`simulated both plans in ${Math.round(performance.now() - t0)} ms`);
     fireDrawnFor = null;
+    setReady(true);
     buildCharts();
     refresh();
   }
@@ -459,11 +460,11 @@
       [0, 1, 2, 3, 4].map(q => { const h = st.hours * q / 4;
         return `<text class="tick" x="${X(h * 60 / Sim.STEP)}" y="${Hh - 4}" text-anchor="middle">${fmt1.format(h)}h</text>`; }).join("") +
       `<clipPath id="${clipId}"><rect class="reveal" x="0" y="0" width="${W}" height="${Hh}"/></clipPath>` +
-      `<g clip-path="url(#${clipId})"><path d="${path(off)}" fill="none" stroke="${COL.off}" stroke-width="2"/>` +
-      `<path d="${path(on)}" fill="none" stroke="${COL.on}" stroke-width="2"/></g>` +
+      `<g clip-path="url(#${clipId})"><path class="l-off" d="${path(off)}" fill="none" stroke="${COL.off}" stroke-width="2"/>` +
+      `<path class="l-on" d="${path(on)}" fill="none" stroke="${COL.on}" stroke-width="2"/></g>` +
       `<line class="cursor" y1="${m.t}" y2="${m.t + ih}" stroke-width="1" stroke-dasharray="2 2"/>` +
-      `<circle class="d-off dot" r="3.5" fill="${COL.off}" stroke-width="2"/>` +
-      `<circle class="d-on dot" r="3.5" fill="${COL.on}" stroke-width="2"/>` +
+      `<circle class="d-off dot l-off" r="3.5" fill="${COL.off}" stroke-width="2"/>` +
+      `<circle class="d-on dot l-on" r="3.5" fill="${COL.on}" stroke-width="2"/>` +
       `<rect x="${m.l}" y="0" width="${iw}" height="${Hh}" fill="transparent"/>`;
     host.appendChild(svg);
     const tip = document.createElement("div");
@@ -481,13 +482,13 @@
       const k = Math.max(0, Math.min(off.length - 1, Math.round(((ev.clientX - r.left) * W / r.width - m.l) / iw * (off.length - 1))));
       place(k);
       tip.style.display = "block";
-      tip.innerHTML = `<b>${hhmm(k * Sim.STEP)}</b><br><span style="color:${COL.off}">■</span> Plan off ${f.format(off[k])}<br>` +
-        `<span style="color:${COL.on}">■</span> Plan on ${f.format(on[k])}`;
+      const v = st.view === "on" ? on : off;
+      tip.innerHTML = `<b>${hhmm(k * Sim.STEP)}</b><br><span style="color:${COL[st.view]}">■</span> Plan ${st.view} ${f.format(v[k])}`;
       tip.style.left = Math.min(W - 110, X(k) + 8) + "px";
     });
     svg.addEventListener("mouseleave", () => { tip.style.display = "none"; place(kNow()); });
-    // during a replay the lines grow with the timeline; otherwise the whole run shows
-    const grow = (k, on) => reveal.setAttribute("width", on ? X(k) + 1 : W);
+    // the lines are drawn up to the timeline's moment, so they grow while it plays
+    const grow = k => reveal.setAttribute("width", k >= off.length - 1 ? W : X(k) + 1);
     return { place, grow };
   }
   function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); for (const s of [1, 2, 2.5, 5, 10]) if (s * p >= v) return s * p; return 10 * p; }
@@ -505,14 +506,18 @@
       const vo = o.series[cfg.series][k], vn = n.series[cfg.series][k];
       const d = vn - vo, pct = vo > 0 ? Math.round(100 * d / vo) : 0, sign = d < 0 ? "−" : "+";
       const shown = Math.abs(d) < (cfg.decimals ? 0.05 : 0.5);
+      // the plan the switch shows is the headline figure; the other plan stays small for comparison
+      const sel = st.view, oth = sel === "on" ? "off" : "on", val = { off: vo, on: vn };
       kp.innerHTML =
-        `<div class="kpi"><span class="lab"><i class="sw" style="background:${COL.off}"></i>Plan off</span><span class="val">${f.format(vo)}</span><span class="unit">${cfg.unit}</span></div>` +
-        `<div class="kpi"><span class="lab"><i class="sw" style="background:${COL.on}"></i>Plan on</span><span class="val">${f.format(vn)}</span><span class="unit">${cfg.unit}</span></div>` +
-        `<div class="delta ${shown ? "" : d < 0 ? "good" : "bad"}">${shown ? "no change" : `${sign}${f.format(Math.abs(d))}` +
-          (vo > 0 ? `<br>${sign}${Math.abs(pct)} %` : "")}</div>`;
+        `<div class="kpi"><span class="lab"><i class="sw" style="background:${COL[sel]}"></i>Plan ${sel}</span><span class="val">${f.format(val[sel])}</span><span class="unit">${cfg.unit}</span></div>` +
+        `<div class="kpi other"><span class="lab"><i class="sw" style="background:${COL[oth]}"></i>Plan ${oth}</span><span class="val">${f.format(val[oth])}</span></div>` +
+        `<div class="delta ${shown ? "" : d < 0 ? "good" : "bad"}"><span class="lab">Plan effect</span>${shown ? "no change" : `${sign}${f.format(Math.abs(d))}` +
+          (vo > 0 ? ` (${sign}${Math.abs(pct)} %)` : "")}</div>`;
       charts[key]?.place(k);
-      charts[key]?.grow(k, st.playing && !debrief.hidden);
+      charts[key]?.grow(k);
     }
+    debrief.dataset.view = st.view;
+    if (o && !debrief.hidden) fillSummary(k);
   }
 
   // incident status strip in the command bar: the plan the map shows, at the timeline's moment
@@ -524,10 +529,11 @@
     };
     document.getElementById("sView").innerHTML =
       `<i class="sw" style="background:${st.view === "on" ? COL.on : COL.off}"></i>Plan ${st.view}`;
-    if (!R) { ["stHomes", "stRoad", "stPeople", "stExits"].forEach(id => set(id, "–")); return; }
-    const homes = R.series.homes[k], road = R.series.roadKm[k], people = R.series.trapped[k];
+    if (!R) { ["stLost", "stDamaged", "stRoad", "stPeople", "stExits"].forEach(id => set(id, "–")); return; }
+    const lost = R.series.lost[k], damaged = R.series.damaged[k], road = R.series.roadKm[k], people = R.series.trapped[k];
     const open = R.exitOpenAt(st.t), all = D.exits.length;
-    set("stHomes", `${fmt.format(homes)}<small>buildings</small>`, homes > 0.5 ? "danger" : "safe");
+    set("stLost", `${fmt.format(lost)}<small>homes</small>`, lost > 0.5 ? "danger" : "safe");
+    set("stDamaged", `${fmt.format(damaged)}<small>homes</small>`, damaged > 0.5 ? "threat" : "safe");
     set("stRoad", `${fmt1.format(road)}<small>km</small>`, road >= 0.05 ? "threat" : "safe");
     set("stPeople", `${fmt.format(people)}<small>residents</small>`, people > 0.5 ? "danger" : "safe");
     set("stExits", `${open}<small>of ${all}</small>`, open === all ? "safe" : open > all / 2 ? "threat" : "danger");
@@ -789,7 +795,7 @@
     requestAnimationFrame(tick);
   }
   playEl.addEventListener("click", () => { if (st.ignition) setPlaying(!st.playing); });
-  timeEl.addEventListener("input", () => { st.t = +timeEl.value; if (st.R.off && st.t >= endT()) setReady(true); refresh(); });
+  timeEl.addEventListener("input", () => { st.t = +timeEl.value; refresh(); });
   const speedEl = document.getElementById("speed"), durEl = document.getElementById("duration");
   speedEl.addEventListener("change", ev => { st.speed = +ev.target.value; });
   for (let h = 12; h <= Sim.MAX_H / 60; h += 12) durEl.add(new Option(durLabel(h), h, h === st.hours, h === st.hours));
@@ -832,7 +838,7 @@
     }
     return Math.min(Hmin(), (last + 1) * Sim.STEP);
   }
-  // The debrief stays available until a new run (runAll clears it).
+  // Results are available whenever a run exists, also mid-run.
   const debrief = document.getElementById("debrief"), resultsBtn = document.getElementById("summaryBtn");
   function setReady(on) {
     st.ready = on;
@@ -859,24 +865,30 @@
   // replay the run on the debrief: the graphs grow with the timeline
   document.getElementById("replayBtn").addEventListener("click", () => { st.t = 0; refresh(); setPlaying(true); });
   function openSummary() {
+    if (!st.R.off) return;
+    showDebrief();
+  }
+  // headline and table at the timeline's moment; at the end, the whole run
+  function fillSummary(k) {
     const o = st.R.off, n = st.R.on;
-    if (!o) return;
-    setReady(true);
-    const k = o.K - 1, after = durLabel(st.hours);
+    const end = st.t >= Hmin(), when = end ? `after ${durLabel(st.hours)}` : `by ${hhmm(st.t)}`;
+    document.getElementById("summaryTitle").textContent = end ? `Outcome after ${durLabel(st.hours)}` : `Outcome at ${hhmm(st.t)}`;
     const rows = [
       ["Area burned (ha)", o.series.burnedHa[k], n.series.burnedHa[k]],
       ["Buildings lost", o.series.lost[k], n.series.lost[k]],
       ["Buildings damaged", o.series.damaged[k], n.series.damaged[k]],
       ["Buildings saved by fire crews", o.series.defended[k], n.series.defended[k]],
       ["Road closed by fire (km)", o.series.roadKm[k], n.series.roadKm[k], 1],
-      ["Exit roads still open", o.exitOpenAt(o.H), n.exitOpenAt(n.H)],
-      ["Residents ordered to leave", o.ordered, n.ordered],
+      ["Exit roads still open", o.exitOpenAt(end ? o.H : st.t), n.exitOpenAt(end ? n.H : st.t)],
+      [end ? "Residents ordered to leave" : "Residents ordered to leave (whole run)", o.ordered, n.ordered],
       ["Residents evacuated in time", o.series.evacuated[k], n.series.evacuated[k]],
       ["Residents not evacuated in time", o.series.trapped[k], n.series.trapped[k]],
       ["…of whom exposed to fire", o.series.exposed[k], n.series.exposed[k]],
     ];
+    const selCol = st.view === "off" ? 2 : 3;
     document.getElementById("summaryTable").innerHTML =
-      `<thead><tr><th>After ${after}</th><th><span style="color:${COL.off}">■</span> Plan off</th><th><span style="color:${COL.on}">■</span> Plan on</th><th>Difference</th></tr></thead><tbody>` +
+      `<colgroup><col>${[2, 3, 4].map(c => `<col${c === selCol ? ' class="sel"' : ""}>`).join("")}</colgroup>` +
+      `<thead><tr><th>${end ? `After ${durLabel(st.hours)}` : `At ${hhmm(st.t)}`}</th><th><span style="color:${COL.off}">■</span> Plan off</th><th><span style="color:${COL.on}">■</span> Plan on</th><th>Difference</th></tr></thead><tbody>` +
       rows.map(([l, a, b, dec]) => { const f = dec ? fmt1 : fmt, d = b - a;
         return `<tr><td>${l}</td><td>${f.format(a)}</td><td>${f.format(b)}</td><td>${Math.abs(d) < 0.05 ? "–" : (d < 0 ? "−" : "+") + f.format(Math.abs(d))}</td></tr>`; }).join("") + `</tbody>`;
     const homesSaved = (o.series.lost[k] + o.series.damaged[k]) - (n.series.lost[k] + n.series.damaged[k]);
@@ -886,17 +898,27 @@
     document.getElementById("summaryHeadline").innerHTML =
       `${st.climate === "2050" ? "In the climate of 2050" : "In today's climate"}, on ${dayLabel(Math.floor(st.hourIdx / 24))} at ${String(st.hourIdx % 24).padStart(2, "0")}:00 ` +
       `(${fmt1.format(wx.temp)} °C, wind ${fmt1.format(wx.wind)} m/s from the ${compass(wx.windFrom)}), the city-level plan means ` +
-      `${more(homesSaved, "homes lost or damaged")} and ${more(peopleSaved, "residents left behind")} after ${after}.`;
+      `${more(homesSaved, "homes lost or damaged")} and ${more(peopleSaved, "residents left behind")} ${when}.`;
     document.getElementById("summaryNote").textContent =
       `Order to leave after ${o.warning.order} vs ${n.warning.order} min; fire crews dispatched after ${o.dispatch} vs ${n.dispatch} min. ` +
       (st.settings === "advanced" ? "Advanced settings are in use. " : "") +
       `Simplified model on open data with provisional assumptions: it shows how a city could prepare; it does not predict a real fire.`;
-    showDebrief();
   }
   resultsBtn.addEventListener("click", () => {
     if (!st.ready) return;
     if (debrief.hidden) openSummary(); else hideDebrief();
   });
+
+  // ---------------------------------------------------------------- dark / light mode (the flame is lit in light mode)
+  const themeBtn = document.getElementById("themeBtn");
+  function setTheme(light) {
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    themeBtn.setAttribute("aria-pressed", String(light));
+    themeBtn.title = light ? "Light mode on: switch to dark mode" : "Dark mode on: switch to light mode";
+    try { localStorage.setItem("fire-theme", light ? "light" : "dark"); } catch (e) { /* storage blocked: the choice lasts this visit */ }
+  }
+  setTheme(document.documentElement.dataset.theme === "light");
+  themeBtn.addEventListener("click", () => setTheme(document.documentElement.dataset.theme !== "light"));
 
   // ---------------------------------------------------------------- settings menu
   const menu = document.getElementById("menu"), menuBtn = document.getElementById("menuBtn");
@@ -928,7 +950,7 @@
   if (hash.has("advanced")) setSettings("advanced");
   if (hash.has("at")) { const [la, lo, z] = hash.get("at").split(",").map(Number); map.setView([la, lo], z || 14); }
   if (hash.has("dur")) setDuration(Math.max(12, Math.min(Sim.MAX_H / 60, 12 * Math.round(+hash.get("dur") / 12) || 12)));
-  if (hash.has("t")) { st.t = Math.max(0, Math.min(Hmin(), +hash.get("t") || 0)); if (st.R.off && st.t >= endT()) setReady(true); refresh(); }
+  if (hash.has("t")) { st.t = Math.max(0, Math.min(Hmin(), +hash.get("t") || 0)); refresh(); }
   if (hash.has("summary")) openSummary();
   if (hash.has("about")) about.showModal();
   if (hash.has("menu")) setMenu(true);
