@@ -10,15 +10,29 @@
 <body>
   <header class="top">
     <div class="brand">
-      <h1>City-Scale Fire Simulator</h1>
-      <p class="area" id="areaName"></p>
+      <span class="mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-6.6 0-3.1-2-5.4-3.6-7.2-.4 1.7-1.3 2.9-2.6 3.5.3-3.4-1-6.6-3.8-8.7.1 3.1-1.6 5.3-3.1 7.3C4.8 12 5 13.6 5 15.4 5 19.3 8 22 12 22z"/><path d="M12 22c-1.7 0-3-1.2-3-2.9 0-1.6 1.2-2.6 2.2-3.8.3 1 .9 1.6 1.7 1.9.5-.8.6-1.7.4-2.6 1.1.9 1.7 2.4 1.7 4 0 2-1.3 3.4-3 3.4z"/></svg></span>
+      <div>
+        <h1>City-Scale Fire Simulator</h1>
+        <p class="area" id="areaName"></p>
+      </div>
     </div>
-    <p class="mission">How does a city-level plan change what a wildfire does to <b>homes</b>,
-      <b>routes</b> and <b>people</b>, today and in 2050?</p>
-    <button class="badge" id="aboutBtn" title="Assumptions, limits and data sources">Simplified model · open data · does not predict a real fire ⓘ</button>
+    <div class="status" id="status" aria-label="Incident status">
+      <div class="stat"><span class="lab"><i class="live" id="liveDot" aria-hidden="true"></i>Elapsed</span>
+        <span class="val" id="sElapsed">T+00:00</span></div>
+      <div class="stat" id="stHomes"><span class="lab">Homes lost or damaged</span><span class="val" id="sHomes">–</span></div>
+      <div class="stat" id="stRoad"><span class="lab">Road closed</span><span class="val" id="sRoad">–</span></div>
+      <div class="stat" id="stPeople"><span class="lab">People not evacuated</span><span class="val" id="sPeople">–</span></div>
+      <div class="stat" id="stExits"><span class="lab">Exit roads open</span><span class="val" id="sExits">–</span></div>
+      <div class="stat scope"><span class="lab">Map shows</span><span class="val" id="sView">–</span></div>
+    </div>
+    <button class="badge" id="aboutBtn" title="Assumptions, limits and data sources">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      Training model<span class="long"> · open data · does not predict a real fire</span></button>
   </header>
 
   <aside class="controls" aria-label="Scenario controls">
+    <p class="brief"><span class="tag">Training scenario</span>How does a city-level plan change what a wildfire does to
+      <b>homes</b>, <b>routes</b> and <b>people</b>, today and in 2050?</p>
     <section>
       <h2><span class="step">1</span>Weather</h2>
       <div class="seg" role="group" aria-label="Climate">
@@ -98,6 +112,7 @@
   </main>
 
   <section class="panels" aria-label="Outcomes">
+    <h2 class="panels-title">Outcomes</h2>
     <div class="series-key"><span><i class="sw" style="background:#257de0"></i>Plan off</span>
       <span><i class="sw" style="background:#00b894"></i>Plan on</span><span class="at" id="panelTime"></span></div>
     <article class="panel" id="p-homes">
@@ -115,7 +130,7 @@
   </section>
 
   <footer class="timeline" aria-label="Timeline">
-    <button class="play" id="play" aria-label="Play">▶</button>
+    <button class="play" id="play" aria-label="Play"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
     <span class="clock" id="clock">T+00:00</span>
     <input type="range" id="time" min="0" max="720" step="1" value="0" aria-label="Time since ignition">
     <label class="speed">Duration

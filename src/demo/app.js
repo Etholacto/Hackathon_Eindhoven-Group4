@@ -451,15 +451,15 @@
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", `${cfg.label} over ${durLabel(st.hours)}, plan off versus plan on`);
     svg.innerHTML =
-      [0, nice / 2, nice].map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v ? "#e7e7e7" : "#c2c2c2"}"/>` +
-        `<text x="${m.l - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="#666666">${compact(v)}</text>`).join("") +
+      [0, nice / 2, nice].map(v => `<line class="${v ? "gl" : "gl0"}" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/>` +
+        `<text class="tick" x="${m.l - 6}" y="${Y(v) + 3}" text-anchor="end">${compact(v)}</text>`).join("") +
       [0, 1, 2, 3, 4].map(q => { const h = st.hours * q / 4;
-        return `<text x="${X(h * 60 / Sim.STEP)}" y="${Hh - 4}" text-anchor="middle" font-size="10" fill="#666666">${fmt1.format(h)}h</text>`; }).join("") +
+        return `<text class="tick" x="${X(h * 60 / Sim.STEP)}" y="${Hh - 4}" text-anchor="middle">${fmt1.format(h)}h</text>`; }).join("") +
       `<path d="${path(off)}" fill="none" stroke="${COL.off}" stroke-width="2"/>` +
       `<path d="${path(on)}" fill="none" stroke="${COL.on}" stroke-width="2"/>` +
-      `<line class="cursor" y1="${m.t}" y2="${m.t + ih}" stroke="#191919" stroke-width="1" stroke-dasharray="2 2"/>` +
-      `<circle class="d-off" r="3.5" fill="${COL.off}" stroke="#fff" stroke-width="2"/>` +
-      `<circle class="d-on" r="3.5" fill="${COL.on}" stroke="#fff" stroke-width="2"/>` +
+      `<line class="cursor" y1="${m.t}" y2="${m.t + ih}" stroke-width="1" stroke-dasharray="2 2"/>` +
+      `<circle class="d-off dot" r="3.5" fill="${COL.off}" stroke-width="2"/>` +
+      `<circle class="d-on dot" r="3.5" fill="${COL.on}" stroke-width="2"/>` +
       `<rect x="${m.l}" y="0" width="${iw}" height="${Hh}" fill="transparent"/>`;
     host.appendChild(svg);
     const tip = document.createElement("div");
@@ -490,6 +490,7 @@
   function refreshPanels() {
     const o = st.R.off, n = st.R.on, k = kNow();
     document.getElementById("panelTime").textContent = o ? `at ${hhmm(st.t)}` : "";
+    refreshStatus(k);
     for (const [key, cfg] of Object.entries(PANELS)) {
       const kp = document.querySelector(`#${cfg.el} .kpis`);
       if (!o) { kp.innerHTML = ""; continue; }
@@ -504,6 +505,24 @@
           (vo > 0 ? `<br>${sign}${Math.abs(pct)} %` : "")}</div>`;
       charts[key]?.place(k);
     }
+  }
+
+  // incident status strip in the command bar: the plan the map shows, at the timeline's moment
+  function refreshStatus(k) {
+    const R = st.R[st.view];
+    const set = (id, html, sev) => {
+      document.getElementById(id.replace("st", "s")).innerHTML = html;
+      document.getElementById(id).dataset.sev = sev || "";
+    };
+    document.getElementById("sView").innerHTML =
+      `<i class="sw" style="background:${st.view === "on" ? COL.on : COL.off}"></i>Plan ${st.view}`;
+    if (!R) { ["stHomes", "stRoad", "stPeople", "stExits"].forEach(id => set(id, "–")); return; }
+    const homes = R.series.homes[k], road = R.series.roadKm[k], people = R.series.trapped[k];
+    const open = R.exitOpenAt(st.t), all = D.exits.length;
+    set("stHomes", `${fmt.format(homes)}<small>buildings</small>`, homes > 0.5 ? "danger" : "safe");
+    set("stRoad", `${fmt1.format(road)}<small>km</small>`, road >= 0.05 ? "threat" : "safe");
+    set("stPeople", `${fmt.format(people)}<small>residents</small>`, people > 0.5 ? "danger" : "safe");
+    set("stExits", `${open}<small>of ${all}</small>`, open === all ? "safe" : open > all / 2 ? "threat" : "danger");
   }
 
   // ---------------------------------------------------------------- hover on buildings
@@ -531,7 +550,7 @@
       html += `<br><b>${stName}</b>`;
       if (res > 0 && R.outcome[i]) {
         html += `<br><span class="muted">Leaves at ${hhmm(R.depart[i])} (incl. ${fmt1.format(B.floors[i] * pr.stairMin)} min on the stairs). ` +
-          (R.outcome[i] === 1 ? `Reaches an exit road at ${hhmm(R.arriveT[i])}.` : `<b style="color:#b42d2e">Too late: the fire or a closed road cuts them off.</b>`) + `</span>`;
+          (R.outcome[i] === 1 ? `Reaches an exit road at ${hhmm(R.arriveT[i])}.` : `<b class="late">Too late: the fire or a closed road cuts them off.</b>`) + `</span>`;
       }
     }
     hoverEl.innerHTML = html;
@@ -748,7 +767,8 @@
   let last = 0;
   function setPlaying(on) {
     st.playing = on;
-    playEl.textContent = on ? "❚❚" : "▶";
+    playEl.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${on ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"}"/></svg>`;
+    document.getElementById("liveDot").classList.toggle("on", on);
     playEl.setAttribute("aria-label", on ? "Pause" : "Play");
     if (on) { if (st.t >= Hmin()) st.t = 0; last = performance.now(); requestAnimationFrame(tick); }
   }
@@ -784,7 +804,9 @@
 
   function refresh() {
     timeEl.value = st.t;
-    document.getElementById("clock").textContent = hhmm(st.t) + (st.hours > 24 ? ` · day ${Math.max(1, Math.ceil(st.t / 1440))}` : "");
+    const clock = hhmm(st.t) + (st.hours > 24 ? ` · day ${Math.max(1, Math.ceil(st.t / 1440))}` : "");
+    document.getElementById("clock").textContent = clock;
+    document.getElementById("sElapsed").textContent = clock;
     dyn.redraw();
     updateExits();
     refreshPanels();
