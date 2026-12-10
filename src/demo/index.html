@@ -119,37 +119,43 @@
     <div class="hint" id="hint">Click the map to start a fire, or press <b>Load example</b>.</div>
 
     <section class="debrief" id="debrief" aria-labelledby="summaryTitle" hidden>
-      <div class="debrief-head">
-        <div>
+      <header class="debrief-head">
+        <div class="debrief-title">
           <p class="eyebrow">Debrief</p>
           <h2 id="summaryTitle" tabindex="-1">Outcome after 12 h</h2>
           <p class="headline" id="summaryHeadline"></p>
         </div>
-        <div class="actions">
-          <button class="btn ghost" id="replayBtn">Replay</button>
-          <button class="btn" id="backBtn">Back to map</button>
+        <div class="debrief-side">
+          <button class="btn ghost" id="replayBtn">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Replay</button>
+          <div class="series-key"><span><i class="sw" style="background:#257de0"></i>Plan off</span>
+            <span><i class="sw" style="background:#00b894"></i>Plan on</span><span class="at" id="panelTime"></span></div>
         </div>
-      </div>
-      <div class="series-key"><span><i class="sw" style="background:#257de0"></i>Plan off</span>
-        <span><i class="sw" style="background:#00b894"></i>Plan on</span><span class="at" id="panelTime"></span></div>
-      <div class="debrief-charts">
-        <article class="panel" id="p-homes">
-          <h3>Homes <span class="q">lost or damaged</span></h3>
-          <div class="kpis"></div><div class="chart"></div>
-        </article>
-        <article class="panel" id="p-routes">
-          <h3>Routes <span class="q">road closed by fire</span></h3>
-          <div class="kpis"></div><div class="chart"></div>
-        </article>
-        <article class="panel" id="p-people">
-          <h3>People <span class="q">not evacuated in time</span></h3>
-          <div class="kpis"></div><div class="chart"></div>
-        </article>
-      </div>
-      <div class="panel debrief-table">
-        <h3>Outcome table</h3>
-        <table id="summaryTable"></table>
-        <p class="limits" id="summaryNote"></p>
+      </header>
+      <div class="debrief-body">
+        <div class="debrief-charts">
+          <article class="panel" id="p-lost">
+            <h3>Homes lost <span class="q">destroyed by fire</span></h3>
+            <div class="kpis"></div><div class="chart"></div>
+          </article>
+          <article class="panel" id="p-damaged">
+            <h3>Homes damaged <span class="q">still standing</span></h3>
+            <div class="kpis"></div><div class="chart"></div>
+          </article>
+          <article class="panel" id="p-routes">
+            <h3>Routes <span class="q">road closed by fire</span></h3>
+            <div class="kpis"></div><div class="chart"></div>
+          </article>
+          <article class="panel" id="p-people">
+            <h3>People <span class="q">not evacuated in time</span></h3>
+            <div class="kpis"></div><div class="chart"></div>
+          </article>
+        </div>
+        <div class="panel debrief-table">
+          <h3>Outcome table</h3>
+          <table id="summaryTable"></table>
+          <p class="limits" id="summaryNote"></p>
+        </div>
       </div>
     </section>
   </main>
@@ -170,7 +176,8 @@
         <option value="240">4 h/s</option>
       </select>
     </label>
-    <button class="btn" id="summaryBtn" disabled title="Available when the run reaches its end">Results</button>
+    <button class="btn toggle" id="summaryBtn" aria-pressed="false" disabled title="Available when the run reaches its end">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Results</button>
   </footer>
 
   <dialog id="about" aria-labelledby="aboutTitle">

@@ -424,7 +424,8 @@
 
   // ---------------------------------------------------------------- panels and charts
   const PANELS = {
-    homes: { el: "p-homes", series: "homes", unit: "buildings", label: "Buildings lost or damaged" },
+    lost: { el: "p-lost", series: "lost", unit: "homes", label: "Homes lost" },
+    damaged: { el: "p-damaged", series: "damaged", unit: "homes", label: "Homes damaged" },
     routes: { el: "p-routes", series: "roadKm", unit: "km", label: "Road closed by fire", decimals: 1 },
     people: { el: "p-people", series: "trapped", unit: "residents", label: "Residents not evacuated in time" },
   };
@@ -448,6 +449,7 @@
     const path = arr => Array.from(arr, (v, k) => `${k ? "L" : "M"}${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join("");
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
+    const clipId = `clip-${cfg.el}`;
     svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", `${cfg.label} over ${durLabel(st.hours)}, plan off versus plan on`);
@@ -456,8 +458,9 @@
         `<text class="tick" x="${m.l - 6}" y="${Y(v) + 3}" text-anchor="end">${compact(v)}</text>`).join("") +
       [0, 1, 2, 3, 4].map(q => { const h = st.hours * q / 4;
         return `<text class="tick" x="${X(h * 60 / Sim.STEP)}" y="${Hh - 4}" text-anchor="middle">${fmt1.format(h)}h</text>`; }).join("") +
-      `<path d="${path(off)}" fill="none" stroke="${COL.off}" stroke-width="2"/>` +
-      `<path d="${path(on)}" fill="none" stroke="${COL.on}" stroke-width="2"/>` +
+      `<clipPath id="${clipId}"><rect class="reveal" x="0" y="0" width="${W}" height="${Hh}"/></clipPath>` +
+      `<g clip-path="url(#${clipId})"><path d="${path(off)}" fill="none" stroke="${COL.off}" stroke-width="2"/>` +
+      `<path d="${path(on)}" fill="none" stroke="${COL.on}" stroke-width="2"/></g>` +
       `<line class="cursor" y1="${m.t}" y2="${m.t + ih}" stroke-width="1" stroke-dasharray="2 2"/>` +
       `<circle class="d-off dot" r="3.5" fill="${COL.off}" stroke-width="2"/>` +
       `<circle class="d-on dot" r="3.5" fill="${COL.on}" stroke-width="2"/>` +
@@ -466,6 +469,7 @@
     const tip = document.createElement("div");
     tip.className = "tip"; host.appendChild(tip);
     const cur = svg.querySelector(".cursor"), dOff = svg.querySelector(".d-off"), dOn = svg.querySelector(".d-on");
+    const reveal = svg.querySelector(".reveal");
     const place = k => {
       cur.setAttribute("x1", X(k)); cur.setAttribute("x2", X(k));
       dOff.setAttribute("cx", X(k)); dOff.setAttribute("cy", Y(off[k]));
@@ -482,7 +486,9 @@
       tip.style.left = Math.min(W - 110, X(k) + 8) + "px";
     });
     svg.addEventListener("mouseleave", () => { tip.style.display = "none"; place(kNow()); });
-    return { place };
+    // during a replay the lines grow with the timeline; otherwise the whole run shows
+    const grow = (k, on) => reveal.setAttribute("width", on ? X(k) + 1 : W);
+    return { place, grow };
   }
   function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); for (const s of [1, 2, 2.5, 5, 10]) if (s * p >= v) return s * p; return 10 * p; }
   function compact(v) { return v >= 1000 ? fmt1.format(v / 1000) + "k" : fmt1.format(v); }
@@ -505,6 +511,7 @@
         `<div class="delta ${shown ? "" : d < 0 ? "good" : "bad"}">${shown ? "no change" : `${sign}${f.format(Math.abs(d))}` +
           (vo > 0 ? `<br>${sign}${Math.abs(pct)} %` : "")}</div>`;
       charts[key]?.place(k);
+      charts[key]?.grow(k, st.playing && !debrief.hidden);
     }
   }
 
@@ -832,19 +839,25 @@
     resultsBtn.disabled = !on;
     if (!on) hideDebrief();
   }
+  // the Results button is a switch between the map and the debrief
   function showDebrief() {
+    const was = debrief.hidden;
     setMenu(false);
     debrief.hidden = false;
-    buildCharts();  // charts measure their box, so draw them once it is visible
+    resultsBtn.setAttribute("aria-pressed", "true");
+    if (was) {
+      buildCharts();  // charts measure their box, so draw them once it is visible
+      document.getElementById("summaryTitle").focus();
+    }
     refreshPanels();
-    document.getElementById("summaryTitle").focus();
   }
   function hideDebrief() {
     if (debrief.hidden) return;
     debrief.hidden = true;
+    resultsBtn.setAttribute("aria-pressed", "false");
   }
-  document.getElementById("backBtn").addEventListener("click", () => { hideDebrief(); resultsBtn.focus(); });
-  document.getElementById("replayBtn").addEventListener("click", () => { hideDebrief(); st.t = 0; refresh(); setPlaying(true); });
+  // replay the run on the debrief: the graphs grow with the timeline
+  document.getElementById("replayBtn").addEventListener("click", () => { st.t = 0; refresh(); setPlaying(true); });
   function openSummary() {
     const o = st.R.off, n = st.R.on;
     if (!o) return;
@@ -880,7 +893,10 @@
       `Simplified model on open data with provisional assumptions: it shows how a city could prepare; it does not predict a real fire.`;
     showDebrief();
   }
-  resultsBtn.addEventListener("click", () => { if (st.ready) openSummary(); });
+  resultsBtn.addEventListener("click", () => {
+    if (!st.ready) return;
+    if (debrief.hidden) openSummary(); else hideDebrief();
+  });
 
   // ---------------------------------------------------------------- settings menu
   const menu = document.getElementById("menu"), menuBtn = document.getElementById("menuBtn");
