@@ -1,3 +1,0 @@
-interface:
-  display_name: "Verify"
-  short_description: "Check work against its ticket"
