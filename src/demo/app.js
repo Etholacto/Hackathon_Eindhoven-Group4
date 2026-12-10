@@ -108,6 +108,16 @@
 
   // ---------------------------------------------------------------- map
   const map = L.map("map", { zoomControl: true, minZoom: 10, maxZoom: 19 });
+  // left scenario menu: the burger button shows or hides it; the choice is remembered
+  const menuBtn = document.getElementById("menuBtn");
+  function setMenu(open) {
+    document.body.classList.toggle("menu-closed", !open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    try { localStorage.setItem("fireDemo.menu", open ? "open" : "closed"); } catch (e) { /* private mode */ }
+    map.invalidateSize();
+  }
+  menuBtn.addEventListener("click", () => setMenu(document.body.classList.contains("menu-closed")));
+  setMenu((() => { try { return localStorage.getItem("fireDemo.menu") !== "closed"; } catch (e) { return true; } })());
   map.fitBounds([[D.bbox[1], D.bbox[0]], [D.bbox[3], D.bbox[2]]]);
   // Background: sub-metre satellite imagery (native to zoom 19), or Esri's light-gray map (native
   // to zoom 16, keyless). Outside the study area, a dark veil: the model knows nothing there.
@@ -525,63 +535,74 @@
   const rerunSoon = () => { clearTimeout(rerunTimer); rerunTimer = setTimeout(runAll, 150); };
 
   // ---------------------------------------------------------------- panels and charts
+  // homes: lost (solid) and damaged (dashed, a lighter step of the same plan hue) per plan
+  const COL_DMG = { off: "#7db3ee", on: "#5fd6b8" };
   const PANELS = {
-    homes: { el: "p-homes", series: "homes", unit: "buildings", label: "Buildings lost or damaged" },
+    homes: { el: "p-homes", series: "homes", unit: "buildings", label: "Buildings lost or damaged",
+      parts: [["lost", "lost", false], ["damaged", "damaged", true]] },
     routes: { el: "p-routes", series: "roadKm", unit: "km", label: "Road closed by fire", decimals: 1 },
-    people: { el: "p-people", series: "trapped", unit: "residents", label: "Residents not evacuated in time" },
+    people: { el: "p-people", series: "evacuated", unit: "residents", label: "Residents evacuated in time", higherBetter: true },
   };
   const charts = {};
+  function chartLines(cfg) {
+    const out = [];
+    for (const plan of ["off", "on"]) {
+      const S = st.R[plan].series, name = plan === "off" ? "Plan off" : "Plan on";
+      if (!cfg.parts) { out.push({ data: S[cfg.series], color: COL[plan], name }); continue; }
+      for (const [ser, word, dash] of cfg.parts)
+        out.push({ data: S[ser], color: dash ? COL_DMG[plan] : COL[plan], dash, name: `${name}, ${word}` });
+    }
+    return out;
+  }
   function buildCharts() {
     for (const [key, cfg] of Object.entries(PANELS)) {
       const host = document.querySelector(`#${cfg.el} .chart`);
       host.innerHTML = "";
       charts[key] = null;
       if (!st.R.off) { host.innerHTML = `<div class="empty">Start a fire to see results</div>`; continue; }
-      charts[key] = lineChart(host, st.R.off.series[cfg.series], st.R.on.series[cfg.series], cfg);
+      charts[key] = lineChart(host, chartLines(cfg), cfg);
     }
   }
-  function lineChart(host, off, on, cfg) {
+  function lineChart(host, lines, cfg) {
     const W = host.clientWidth || 290, Hh = host.clientHeight || 96;
     const m = { l: 34, r: 8, t: 6, b: 18 };
     const iw = W - m.l - m.r, ih = Hh - m.t - m.b;
-    const nice = niceMax(Math.max(1, ...off, ...on));
-    const X = k => m.l + (k / (off.length - 1)) * iw, Y = v => m.t + ih - (v / nice) * ih;
+    const n = lines[0].data.length;
+    const nice = niceMax(Math.max(1, ...lines.flatMap(L => Array.from(L.data))));
+    const X = k => m.l + (k / (n - 1)) * iw, Y = v => m.t + ih - (v / nice) * ih;
     // Array.from: .map on a typed array would coerce the strings back to numbers (NaN)
     const path = arr => Array.from(arr, (v, k) => `${k ? "L" : "M"}${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join("");
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${cfg.label} over ${durLabel(st.hours)}, plan off versus plan on`);
+    svg.setAttribute("aria-label", `${cfg.label} over ${durLabel(st.hours)}: ${lines.map(L => L.name).join(", ")}`);
     svg.innerHTML =
       [0, nice / 2, nice].map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v ? "#e7e7e7" : "#c2c2c2"}"/>` +
         `<text x="${m.l - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="#666666">${compact(v)}</text>`).join("") +
       [0, 1, 2, 3, 4].map(q => { const h = st.hours * q / 4;
         return `<text x="${X(h * 60 / Sim.STEP)}" y="${Hh - 4}" text-anchor="middle" font-size="10" fill="#666666">${fmt1.format(h)}h</text>`; }).join("") +
-      `<path d="${path(off)}" fill="none" stroke="${COL.off}" stroke-width="2"/>` +
-      `<path d="${path(on)}" fill="none" stroke="${COL.on}" stroke-width="2"/>` +
+      lines.map(L => `<path d="${path(L.data)}" fill="none" stroke="${L.color}" stroke-width="2"${L.dash ? ' stroke-dasharray="5 3"' : ""}/>`).join("") +
       `<line class="cursor" y1="${m.t}" y2="${m.t + ih}" stroke="#191919" stroke-width="1" stroke-dasharray="2 2"/>` +
-      `<circle class="d-off" r="3.5" fill="${COL.off}" stroke="#fff" stroke-width="2"/>` +
-      `<circle class="d-on" r="3.5" fill="${COL.on}" stroke="#fff" stroke-width="2"/>` +
+      lines.map(L => `<circle class="dot" r="3.5" fill="${L.color}" stroke="#fff" stroke-width="2"/>`).join("") +
       `<rect x="${m.l}" y="0" width="${iw}" height="${Hh}" fill="transparent"/>`;
     host.appendChild(svg);
     const tip = document.createElement("div");
     tip.className = "tip"; host.appendChild(tip);
-    const cur = svg.querySelector(".cursor"), dOff = svg.querySelector(".d-off"), dOn = svg.querySelector(".d-on");
+    const cur = svg.querySelector(".cursor"), dots = svg.querySelectorAll(".dot");
     const place = k => {
       cur.setAttribute("x1", X(k)); cur.setAttribute("x2", X(k));
-      dOff.setAttribute("cx", X(k)); dOff.setAttribute("cy", Y(off[k]));
-      dOn.setAttribute("cx", X(k)); dOn.setAttribute("cy", Y(on[k]));
+      lines.forEach((L, j) => { dots[j].setAttribute("cx", X(k)); dots[j].setAttribute("cy", Y(L.data[k])); });
     };
     const f = cfg.decimals ? fmt1 : fmt;
     svg.addEventListener("mousemove", ev => {
       const r = svg.getBoundingClientRect();
-      const k = Math.max(0, Math.min(off.length - 1, Math.round(((ev.clientX - r.left) * W / r.width - m.l) / iw * (off.length - 1))));
+      const k = Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - r.left) * W / r.width - m.l) / iw * (n - 1))));
       place(k);
       tip.style.display = "block";
-      tip.innerHTML = `<b>${hhmm(k * Sim.STEP)}</b><br><span style="color:${COL.off}">■</span> Plan off ${f.format(off[k])}<br>` +
-        `<span style="color:${COL.on}">■</span> Plan on ${f.format(on[k])}`;
-      tip.style.left = Math.min(W - 110, X(k) + 8) + "px";
+      tip.innerHTML = `<b>${hhmm(k * Sim.STEP)}</b>` + lines.map(L =>
+        `<br><span style="color:${L.color}">${L.dash ? "┅" : "━"}</span> ${L.name} ${f.format(L.data[k])}`).join("");
+      tip.style.left = Math.max(0, Math.min(W - 150, X(k) + 8)) + "px";
     });
     svg.addEventListener("mouseleave", () => { tip.style.display = "none"; place(kNow()); });
     return { place };
@@ -599,11 +620,12 @@
       const f = cfg.decimals ? fmt1 : fmt;
       const vo = o.series[cfg.series][k], vn = n.series[cfg.series][k];
       const d = vn - vo, pct = vo > 0 ? Math.round(100 * d / vo) : 0, sign = d < 0 ? "−" : "+";
-      const shown = Math.abs(d) < (cfg.decimals ? 0.05 : 0.5);
+      const shown = Math.abs(d) < (cfg.decimals ? 0.05 : 0.5), better = cfg.higherBetter ? d > 0 : d < 0;
+      const sub = R => cfg.parts ? `<span class="sub">${cfg.parts.map(([ser, word]) => `${fmt.format(R.series[ser][k])} ${word}`).join("<br>")}</span>` : "";
       kp.innerHTML =
-        `<div class="kpi"><span class="lab"><i class="sw" style="background:${COL.off}"></i>Plan off</span><span class="val">${f.format(vo)}</span><span class="unit">${cfg.unit}</span></div>` +
-        `<div class="kpi"><span class="lab"><i class="sw" style="background:${COL.on}"></i>Plan on</span><span class="val">${f.format(vn)}</span><span class="unit">${cfg.unit}</span></div>` +
-        `<div class="delta ${shown ? "" : d < 0 ? "good" : "bad"}">${shown ? "no change" : `${sign}${f.format(Math.abs(d))}` +
+        `<div class="kpi"><span class="lab"><i class="sw" style="background:${COL.off}"></i>Plan off</span><span class="val">${f.format(vo)}</span><span class="unit">${cfg.unit}</span>${sub(o)}</div>` +
+        `<div class="kpi"><span class="lab"><i class="sw" style="background:${COL.on}"></i>Plan on</span><span class="val">${f.format(vn)}</span><span class="unit">${cfg.unit}</span>${sub(n)}</div>` +
+        `<div class="delta ${shown ? "" : better ? "good" : "bad"}">${shown ? "no change" : `${sign}${f.format(Math.abs(d))}` +
           (vo > 0 ? `<br>${sign}${Math.abs(pct)} %` : "")}</div>`;
       charts[key]?.place(k);
     }

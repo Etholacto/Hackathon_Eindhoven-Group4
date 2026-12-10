@@ -14,19 +14,26 @@ h1, h2, h3 { margin: 0; }
 button { font: inherit; color: inherit; }
 
 /* header */
-.top { grid-area: top; display: flex; align-items: center; gap: 24px; padding: 10px 16px;
+.top { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
   background: var(--surface); border-bottom: 1px solid var(--grid); }
-.brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-.brand .area { margin: 0; color: var(--ink2); font-size: 12px; display: flex; align-items: center; gap: 6px; }
-.brand .area select { font: inherit; color: var(--ink); max-width: 420px; padding: 1px 4px;
-  border: 1px solid var(--axis); border-radius: 4px; background: var(--surface); }
-.badge { margin-left: auto;  font-size: 11px; color: var(--ink2); background: var(--surface); border: 1px solid var(--axis);
-  border-radius: 999px; padding: 3px 10px; white-space: nowrap; cursor: pointer; }
-.badge:hover { border-color: var(--ink); color: var(--ink); }
+.top h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.burger { width: 32px; height: 32px; border: 1px solid var(--axis); border-radius: 6px; background: var(--surface);
+  cursor: pointer; display: grid; place-content: center; gap: 4px; padding: 0; }
+.burger span { display: block; width: 16px; height: 2px; border-radius: 1px; background: var(--ink); }
+.burger:hover { border-color: var(--ink); }
+.burger[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); }
+.burger[aria-expanded="true"] span { background: #fff; }
 
 /* left controls */
 .controls { grid-area: controls; overflow-y: auto; background: var(--surface);
   border-right: 1px solid var(--grid); padding: 4px 14px 16px; }
+body.menu-closed { grid-template-columns: 0 1fr 320px; }
+body.menu-closed .controls { display: none; }
+.placebox select { width: 100%; font: inherit; color: var(--ink); padding: 5px 6px;
+  border: 1px solid var(--axis); border-radius: 6px; background: var(--surface); }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--ink2); font-size: 12px; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px; }
+.linkbtn:hover { color: var(--ink); }
 .controls section { padding: 12px 0; border-bottom: 1px solid var(--grid); }
 .controls section:last-child { border-bottom: 0; }
 .controls h2 { font-size: 13px; font-weight: 650; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
@@ -132,8 +139,9 @@ button { font: inherit; color: inherit; }
 .kpis { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
 .kpi .lab { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink2); }
 .kpi .val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.kpi .unit { font-size: 11px; color: var(--ink2); margin-left: 3px; }
-.delta { font-size: 12px; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.kpi { min-width: 0; }
+.kpi .unit { display: block; font-size: 11px; color: var(--ink2); margin-top: -2px; }
+.delta { font-size: 12px; font-weight: 650; text-align: right; white-space: nowrap; align-self: start; padding-top: 18px; font-variant-numeric: tabular-nums; }
 .delta.good { color: #006c10; }
 .delta.bad { color: #b42d2e; }
 .chart { position: relative; height: 96px; margin-top: 6px; }
@@ -141,6 +149,11 @@ button { font: inherit; color: inherit; }
 .chart .tip { position: absolute; top: 0; pointer-events: none; background: var(--surface);
   box-shadow: 0 1px 4px rgba(0,0,0,.25); border-radius: 4px; padding: 4px 6px; font-size: 11px;
   white-space: nowrap; display: none; }
+.kpi .sub { display: block; font-size: 11px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.linekey { display: flex; gap: 14px; font-size: 11px; color: var(--ink2); margin-top: 4px; padding-left: 34px; }
+.linekey span { display: flex; align-items: center; gap: 6px; }
+.linekey .ln { display: inline-block; width: 18px; border-top: 2px solid var(--ink2); }
+.linekey .ln.dash { border-top-style: dashed; }
 .empty { color: var(--ink2); font-size: 12px; padding: 20px 0; text-align: center; }
 
 /* timeline */

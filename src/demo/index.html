@@ -10,16 +10,18 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <h1>City-Scale Fire Simulator</h1>
-      <label class="area">Place
-        <select id="placeSel" aria-label="Study area"></select>
-      </label>
-    </div>
-    <button class="badge" id="aboutBtn" title="Assumptions, limits and data sources">Simplified model · open data · does not predict a real fire ⓘ</button>
+    <button class="burger" id="menuBtn" aria-label="Scenario menu" aria-controls="controls" aria-expanded="true" title="Show or hide the scenario menu">
+      <span></span><span></span><span></span>
+    </button>
+    <h1>City-Scale Fire Simulator</h1>
   </header>
 
-  <aside class="controls" aria-label="Scenario controls">
+  <aside class="controls" id="controls" aria-label="Scenario controls">
+    <section class="placebox">
+      <h2>Place</h2>
+      <select id="placeSel" aria-label="Study area"></select>
+    </section>
+
     <section>
       <h2><span class="step">1</span>Weather</h2>
       <div class="seg" role="group" aria-label="Climate">
@@ -72,6 +74,10 @@
         <button class="btn ghost small" id="advReset">Reset to defaults</button>
       </div>
     </section>
+
+    <section>
+      <button class="linkbtn" id="aboutBtn">About the model, its data and limits ⓘ</button>
+    </section>
   </aside>
 
   <main class="mapwrap">
@@ -111,13 +117,14 @@
     <article class="panel" id="p-homes">
       <h2>Homes <span class="q">lost or damaged</span></h2>
       <div class="kpis"></div><div class="chart"></div>
+      <div class="linekey"><span><i class="ln"></i>Lost</span><span><i class="ln dash"></i>Damaged</span></div>
     </article>
     <article class="panel" id="p-routes">
       <h2>Routes <span class="q">road closed by fire</span></h2>
       <div class="kpis"></div><div class="chart"></div>
     </article>
     <article class="panel" id="p-people">
-      <h2>People <span class="q">not evacuated in time</span></h2>
+      <h2>People <span class="q">evacuated in time</span></h2>
       <div class="kpis"></div><div class="chart"></div>
     </article>
   </section>
