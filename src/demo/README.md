@@ -8,9 +8,11 @@ It is a simplified model on open data with provisional assumptions. The fire is 
 nobody fights the fire front, and people can only leave. It shows how a city could prepare; it
 does not predict a real fire.
 
-- **Open**: `src/demo/index.html` in a browser. It needs internet for the map tiles and Leaflet.
-- **Places**: the dropdown under the title switches study area (`index.html?place=eaton`). The list
-  is `data/demo/places.js`; each place's data file is built by `build_demo_data.py --place <id>`.
+- **Open**: `src/demo/index.html` in a browser. Leaflet ships in `vendor/leaflet`, so the page runs
+  offline; only the background imagery needs internet.
+- **Places**: the Place menu at the top of the settings menu switches study area
+  (`index.html?place=eaton`). The list is `data/demo/places.js`; each place's data file is built by
+  `build_demo_data.py --place <id>`.
 - **Rebuild the data**: from the repo root, `.\venv\Scripts\python.exe -W ignore src\demo\build_demo_data.py --place madrid`
   (or `--place eaton`). Every input has a per-place preset; see `--help`.
 
@@ -33,14 +35,36 @@ does not predict a real fire.
 | `src/demo/build_demo_data.py` | Merges everything onto one 100 m grid and one road graph. Writes `data/demo/demo_data.js`, and beside it `demo_data_footprints.js` with the building outlines the map draws (`--footprints-only` writes just that). Runs once, offline. |
 | `src/demo/sim.js` | The model. Plain JavaScript, no libraries; runs in the browser in about 40 ms for both plans. |
 | `src/demo/app.js`, `index.html`, `style.css` | The dashboard. |
+| `src/demo/vendor/leaflet/` | Leaflet 1.9.4 (BSD-2), bundled so the page runs offline; the files match Leaflet's published SRI hashes. |
 | `src/demo/plan_runs.js` | The example runs behind the tables below: `node src/demo/plan_runs.js madrid` (or `eaton`; add `--model=empirical` for the empirical spread model). |
 
-The dashboard has four parts:
+The dashboard is laid out like an incident-command screen: a dark command bar and panels around a
+full-width map. It has five parts:
 
-- **Left**: four steps: weather (climate, day and hour), ignition (a point with a 1–20 m radius, so the one 100 m cell that holds it, or a drawn line), plan measures, and model settings (Default or Advanced).
-- **Map**: four views (fire simulation, fire arrival time, flammability, building vulnerability), plan off or plan on, on satellite imagery or a light map. Buildings are black footprints; pointing at one shows its state (lost, damaged, saved), residents and their escape. Each plan measure explains itself when pointed at.
-- **Right**: Homes, Routes and People, plan off against plan on, at the timeline's time.
-- **Bottom**: a timeline, the simulated duration (12 hours to 5 days, in 12-hour steps), playback speed and an outcome summary.
+- **Command bar** (top): the burger button for the settings menu, the flame icon (switches dark and
+  light mode; the choice is remembered), and a status strip for the plan the map shows: elapsed
+  time, homes lost, homes damaged, road closed, residents not evacuated, exit roads open.
+- **Settings menu** (slides out behind the burger button; closes with its button, the close button
+  or Escape): Place, then four steps: weather (climate, day and hour, and the Hottest hour, Worst
+  fire weather and Real fire shortcuts), ignition (a point with a 1–20 m radius, so the one 100 m
+  cell that holds it), the plan measures, and model settings (Default or Advanced).
+- **Map**: a toolbar to start a fire (Point or Fire line, Load example, Clear); Plan off or Plan on;
+  four views (fire simulation, fire arrival time, flammability, building vulnerability) on satellite
+  imagery or a light map; a legend and a wind card for the timeline's hour. Buildings are black
+  footprints; pointing at one shows its state (lost, damaged, saved), residents and their escape.
+  Each plan measure explains itself when pointed at. No graphs show while the fire runs.
+- **Timeline** (bottom): play, the time since ignition, the simulated duration (12 hours to 5 days,
+  in 12-hour steps), playback speed and the Results switch.
+- **Debrief**: when playback ends (time runs out or the fire stops growing in both plans) it
+  replaces the map: a headline, graphs of homes lost, homes damaged, road closed and people
+  evacuated in time, and the outcome table, for Plan off, Plan on or Both. Replay plays the run
+  again with the graphs growing; the Results button switches between map and debrief at any time
+  once a fire is set, and the graphs then show the run up to the timeline's moment. At Eaton, with
+  Real fire, the debrief also compares the run with the real fire.
+
+Colour has one meaning each: red for danger, amber for threat, green for safe; controls are
+neutral. All text pairs meet WCAG AA contrast in both modes, controls show a focus ring, and motion
+stops under `prefers-reduced-motion`.
 
 ## Method
 
@@ -573,6 +597,8 @@ Values marked *Advanced* can be changed in the dashboard's Advanced settings.
 - **Three more plan measures from TEN-7**: defensible space (cleared radius 1–20 m), protected escape roads and refuges, off by default in the dashboard. (10 Dec 2026)
 - **Rothermel (1972) eq. 52 is the spread rate in mapped vegetation**, at the paper's rates; built-up and open land keep the calibrated empirical rule; the empirical model stays selectable in Advanced settings. (10 Dec 2026)
 - **Satellite background and black building footprints**: buildings are drawn as their outlines in black, their state shown on pointing, so the map is not crowded when zoomed out. (10 Dec 2026)
+- **First-responder layout (TEN-27)**: full-width map, scenario settings in a slide-out menu, an incident status strip instead of live graphs, and an end-of-run debrief; only the look changed, the model and data did not. (10 Dec 2026)
+- **Leaflet bundled (TEN-28)**: the page runs offline except for the background imagery. (10 Dec 2026)
 
 ## Open questions
 

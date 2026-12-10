@@ -1,50 +1,38 @@
-# Hackathon template
+# City-Scale Fire Simulator
 
-A starting point for a team hackathon project with people and coding agents, with the [agent-harness](https://github.com/luca-bettermann/agent-harness) skills installed and set up.
+**1 fire, 2 futures.** A browser tool that runs the same wildfire twice, once without and once with
+a city-level plan, and compares what happens to **homes**, **routes** and **people**, today and in 2050.
 
-## How it works
+Group 4, 4TU/14UAS x EC³ Winter School on Digital Built Environment, Eindhoven, December 2026.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/environment-dark.svg">
-  <img alt="Instructions sit above Knowledge, Tasks and Code and instruct each of them; retro loops on Instructions. Knowledge and Tasks connect by scope and promote, Tasks and Code by implement and close; verify loops on Code." src=".github/environment-light.svg">
-</picture>
+> A training model on open data with provisional assumptions. It shows how a city could prepare;
+> it does not predict a real fire.
 
-Each arrow is a skill you call in your agent:
+## Try it
 
-| Call | What it does |
-| --- | --- |
-| `/scope` | grills you on an idea, then cuts it into issues with acceptance criteria |
-| `/implement` | works one issue on its own branch |
-| `/verify` | checks the work against every criterion |
-| `/close` | ticks the criteria, writes the outcome, merges |
-| `/promote` | moves what lasts into `docs/` |
-| `/retro` | proposes changes to `AGENTS.md` and the skills |
+1. Open [`src/demo/index.html`](src/demo/index.html) in a browser. No install needed; only the map background uses the internet.
+2. Press **Load example**, or click the map to start a fire.
+3. Press **Play**. The debrief opens when the run ends.
 
-`AGENTS.md` says where code, data, knowledge and tasks go. The [agent-harness README](https://github.com/luca-bettermann/agent-harness#readme) explains the concept.
+## Capabilities
 
-## Start
+- **Two places**: Navas del Rey and the Sierra Oeste, Madrid, and the Eaton Fire, Los Angeles, where the model is checked against a real fire.
+- **Scenario**: climate today or 2050, any day and hour of the year, and a point or line ignition.
+- **City-level plan**: six measures to switch on or off: fuel-reduction belt, early warning and evacuation zones, extra fire crews, defensible space, protected escape roads and refuges.
+- **Live map** of the spread, plan off or plan on, with a status bar for homes, roads and people.
+- **Debrief**: homes lost and damaged, roads closed and people evacuated in time, plan off against plan on, with an outcome table and a replay.
 
-1. Click **Use this template**, clone your new repository and run `git config pull.rebase true` in it once.
-2. Write your mission at the top of `docs/index.md`. The `docs/` folder opens as an [Obsidian](https://obsidian.md) vault.
-3. Pick your task manager. By default, tasks are local Markdown files in `.scratch/`. For Linear, connect its MCP server (Claude Code: `claude mcp add --transport http linear-server https://mcp.linear.app/mcp`, then sign in through `/mcp`) and tell your agent: "We use Linear, team ABC."
-4. Run `/scope`.
+## Methods
 
-<details>
-<summary><strong>Windows: Claude Code doesn't list the skills</strong></summary>
+- **Fire spread**: on a 100 m grid of fuel and terrain, driven by hourly wind, slope, temperature and humidity. Vegetation follows Rothermel's fire-spread model; built-up and open land an empirical rule.
+- **Evacuation**: residents leave over the OpenStreetMap road network while the fire closes roads; they are evacuated in time if they get out before their route is cut.
+- **Fire crews** defend the buildings they can reach in time; the fire front itself is not fought.
+- **Building outcome**: lost or damaged, from building age and the vegetation around it.
+- **Calibration** on the Eaton Fire (January 2025) against satellite fire detections and building damage records: 78 % overlap with the real burned area by day three.
+- **Data**: OpenStreetMap, Spanish Catastro, Copernicus elevation, EnergyPlus weather, NASA FIRMS and CAL FIRE.
 
-Git on Windows checks out the links in `.claude/skills/` as plain text files unless symbolic links are enabled. Turn on Developer Mode and clone with `git clone -c core.symlinks=true …`, or replace the folder with a junction from the repository root:
-
-```bat
-rmdir /s /q .claude\skills
-mklink /J .claude\skills .agents\skills
-```
-
-</details>
-
-## Beyond the hackathon
-
-The skills are [agent-harness](https://github.com/luca-bettermann/agent-harness) v1.0.0, built from [Matt Pocock's skills](https://github.com/mattpocock/skills). For your own projects, install them with `npx skills add luca-bettermann/agent-harness -g` and run `/setup-agent-harness` in each project.
+Full method, data and assumptions: [`src/demo/README.md`](src/demo/README.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The skills carry Matt Pocock's MIT license in each folder they are built from.
+MIT, see [LICENSE](LICENSE). The data keep their own licences.
