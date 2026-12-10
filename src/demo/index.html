@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>City-Scale Fire Simulator</title>
+  <title>🔥 City-Scale Fire Simulator</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="style.css">
   <script>/* the saved mode, before the first paint */ try { if (localStorage.getItem("fire-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}</script>
 </head>
@@ -220,7 +220,7 @@
     </div>
   </dialog>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script src="../../data/demo/places.js"></script>
   <script>
     // load the chosen place's data (?place=<id>), then the model and the dashboard, in order
