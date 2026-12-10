@@ -1,0 +1,12 @@
+{
+ "name": "edge",
+ "grid": {
+  "spreadMult": [1.5, 2, 2.5],
+  "windCoef": [0.15, 0.2, 0.25],
+  "slopeCoef": [3.533],
+  "urbanR0": [0.05, 0.1, 0.15],
+  "openR0": [0.2, 0.3, 0.4, 0.6],
+  "windVeer": [-60, -45, -30],
+  "windFloor": [0.8, 1.0]
+ }
+}

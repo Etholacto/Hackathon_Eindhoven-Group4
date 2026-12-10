@@ -1,0 +1,5 @@
+interface:
+  display_name: "Promote"
+  short_description: "Move what lasts into the knowledge base"
+policy:
+  allow_implicit_invocation: false

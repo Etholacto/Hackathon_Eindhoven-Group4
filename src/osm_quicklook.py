@@ -1,7 +1,8 @@
 """Quick-look map of one area of an OpenStreetMap .osm.pbf extract.
 
 Cuts a bounding box out of the file and writes:
-  - <out>/area.gpkg : layers roads, vegetation, services, power_lines, substations
+  - <out>/area.gpkg : layers roads, vegetation, services, power_lines, water, places
+                      (water and places stand in for Geofabrik's shapefiles where there are none)
   - <out>/map.html  : interactive map (open in any browser)
 
 Usage:
@@ -81,6 +82,14 @@ def vegetation_class(tags):
     return None
 
 
+def is_water(tags):
+    return (tags.get("natural") == "water" or tags.get("waterway") == "riverbank"
+            or tags.get("landuse") in ("reservoir", "basin"))
+
+
+PLACE_KINDS = ("city", "town", "village", "suburb", "hamlet")
+
+
 def service_class(tags):
     if tags.get("amenity") in ("fire_station", "police", "hospital"):
         return tags["amenity"]
@@ -94,8 +103,9 @@ def service_class(tags):
 def read_area():
     wkb = osmium.geom.WKBFactory()
     geom = lambda b: shapely.wkb.loads(bytes.fromhex(b))
-    rows = {k: [] for k in ("roads", "vegetation", "services", "power_lines", "highlight")}
-    keys = ["highway", "landuse", "natural", "amenity", "emergency", "power"]
+    rows = {k: [] for k in ("roads", "vegetation", "services", "power_lines", "water", "places",
+                            "highlight")}
+    keys = ["highway", "landuse", "natural", "amenity", "emergency", "power", "waterway", "place"]
     if ARGS.highlight:
         keys.append("boundary")
     fp = (osmium.FileProcessor(PBF).with_locations().with_areas()
@@ -107,6 +117,11 @@ def read_area():
                 if not inside(o.location):
                     continue
                 tags = dict(o.tags)
+                if tags.get("place") in PLACE_KINDS and tags.get("name"):
+                    pop = tags.get("population", "").replace(",", "")
+                    rows["places"].append({"fclass": tags["place"], "name": tags["name"],
+                                           "population": int(pop) if pop.isdigit() else 0,
+                                           "geometry": geom(wkb.create_point(o))})
                 kind = service_class(tags)
                 if kind:
                     rows["services"].append({"kind": kind, "name": tags.get("name", ""),
@@ -138,10 +153,12 @@ def read_area():
                 if ring is None or not inside(ring[0].location):
                     continue
                 tags = dict(o.tags)
-                veg, kind = vegetation_class(tags), service_class(tags)
-                if not (veg or kind):
+                veg, kind, wat = vegetation_class(tags), service_class(tags), is_water(tags)
+                if not (veg or kind or wat):
                     continue
                 shp = geom(wkb.create_multipolygon(o))
+                if wat:
+                    rows["water"].append({"name": tags.get("name", ""), "geometry": shp})
                 if veg:
                     rows["vegetation"].append({"class": veg, "flammability": FLAMMABILITY[veg],
                                                "name": tags.get("name", ""), "geometry": shp})
@@ -152,7 +169,9 @@ def read_area():
             continue  # broken geometry in OSM: skip it
     empty = {"roads": ["highway", "major", "name", "maxspeed", "oneway"],
              "vegetation": ["class", "flammability", "name"], "services": ["kind", "name"],
-             "power_lines": ["power", "voltage"], "highlight": ["name", "admin_level", "population"]}
+             "power_lines": ["power", "voltage"], "water": ["name"],
+             "places": ["fclass", "name", "population"],
+             "highlight": ["name", "admin_level", "population"]}
     return {k: gpd.GeoDataFrame(v, geometry="geometry", crs="EPSG:4326") if v
             else gpd.GeoDataFrame(columns=empty[k], geometry=[], crs="EPSG:4326")
             for k, v in rows.items()}

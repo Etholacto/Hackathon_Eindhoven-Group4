@@ -1,0 +1,5 @@
+interface:
+  display_name: "Scope"
+  short_description: "Grill the intent, then cut it into tickets"
+policy:
+  allow_implicit_invocation: false

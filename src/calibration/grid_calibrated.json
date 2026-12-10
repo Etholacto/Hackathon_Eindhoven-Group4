@@ -1,0 +1,8 @@
+{
+ "name": "calibrated",
+ "note": "Chosen set: best of 4,505 runs on J + 0.5 (1 - (destroyed reached - intact reached)); see data/calibration/results/README.md",
+ "grid": {
+  "spreadMult": [2.5], "windCoef": [0.2], "slopeCoef": [3.533], "urbanR0": [0.15],
+  "openR0": [0.2], "windVeer": [-45], "windFloor": [1.0]
+ }
+}
