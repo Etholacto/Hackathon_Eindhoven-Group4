@@ -1,0 +1,10 @@
+{
+ "spreadMult": 2.5,
+ "windCoef": 0.2,
+ "slopeCoef": 3.533,
+ "urbanR0": 0.15,
+ "openR0": 0.2,
+ "windVeer": -45,
+ "windFloor": 1,
+ "scores": "spreadMult=2.5 windCoef=0.2 slopeCoef=3.533 urbanR0=0.15 openR0=0.2 windVeer=-45 windFloor=1\n      J=1.001 overlap by day 34%/72%/77% dayMatch=46% areaErr=0.14 outside54=1575 ha destroyedHit=55% intactHit=7% | ha end 7/8/9 Jan, T+96h: 1133 / 4176 / 6200 / 8441"
+}
