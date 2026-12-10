@@ -46,7 +46,7 @@
     settings: "default", adv: null,
     t: 0, playing: false, speed: 30, hours: 12,
     layers: { roads: true, buildings: true, cars: true, services: true },
-    R: { off: null, on: null },
+    R: { off: null, on: null }, ready: false,
   };
 
   // ---------------------------------------------------------------- weather and parameters
@@ -407,6 +407,7 @@
   // ---------------------------------------------------------------- simulation
   let stamp = 0;
   function runAll() {
+    setReady(false);
     if (!st.ignition) { st.R = { off: null, on: null }; buildCharts(); refresh(); return; }
     const wx = Sim.weatherFor(st.climate, baseWeather());
     const t0 = performance.now(), p = params();
@@ -770,18 +771,18 @@
     playEl.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${on ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"}"/></svg>`;
     document.getElementById("liveDot").classList.toggle("on", on);
     playEl.setAttribute("aria-label", on ? "Pause" : "Play");
-    if (on) { if (st.t >= Hmin()) st.t = 0; last = performance.now(); requestAnimationFrame(tick); }
+    if (on) { if (st.t >= endT()) st.t = 0; last = performance.now(); requestAnimationFrame(tick); }
   }
   function tick(now) {
     if (!st.playing) return;
-    const dt = (now - last) / 1000; last = now;
-    st.t = Math.min(Hmin(), st.t + dt * st.speed);
+    const dt = Math.max(0, now - last) / 1000; last = now;  // a frame's timestamp can precede the play press
+    st.t = Math.min(endT(), st.t + dt * st.speed);
     refresh();
-    if (st.t >= Hmin()) { setPlaying(false); openSummary(); return; }
+    if (st.t >= endT()) { setPlaying(false); openSummary(); return; }
     requestAnimationFrame(tick);
   }
   playEl.addEventListener("click", () => { if (st.ignition) setPlaying(!st.playing); });
-  timeEl.addEventListener("input", () => { st.t = +timeEl.value; refresh(); });
+  timeEl.addEventListener("input", () => { st.t = +timeEl.value; if (st.R.off && st.t >= endT()) setReady(true); refresh(); });
   const speedEl = document.getElementById("speed"), durEl = document.getElementById("duration");
   speedEl.addEventListener("change", ev => { st.speed = +ev.target.value; });
   for (let h = 12; h <= Sim.MAX_H / 60; h += 12) durEl.add(new Option(durLabel(h), h, h === st.hours, h === st.hours));
@@ -813,10 +814,41 @@
   }
 
   // ---------------------------------------------------------------- summary
-  const dlg = document.getElementById("summary");
+  // The end of a run: time runs out, or the fire has stopped growing in both plans.
+  function endT() {
+    const o = st.R.off, n = st.R.on;
+    if (!o) return Hmin();
+    let last = 0;
+    for (const R of [o, n]) {
+      const a = R.series.burnedHa;
+      for (let k = a.length - 1; k > 0; k--) if (a[k] > a[k - 1]) { last = Math.max(last, k); break; }
+    }
+    return Math.min(Hmin(), (last + 1) * Sim.STEP);
+  }
+  // The debrief stays available until a new run (runAll clears it).
+  const debrief = document.getElementById("debrief"), resultsBtn = document.getElementById("summaryBtn");
+  function setReady(on) {
+    st.ready = on;
+    resultsBtn.disabled = !on;
+    if (!on) hideDebrief();
+  }
+  function showDebrief() {
+    setMenu(false);
+    debrief.hidden = false;
+    buildCharts();  // charts measure their box, so draw them once it is visible
+    refreshPanels();
+    document.getElementById("summaryTitle").focus();
+  }
+  function hideDebrief() {
+    if (debrief.hidden) return;
+    debrief.hidden = true;
+  }
+  document.getElementById("backBtn").addEventListener("click", () => { hideDebrief(); resultsBtn.focus(); });
+  document.getElementById("replayBtn").addEventListener("click", () => { hideDebrief(); st.t = 0; refresh(); setPlaying(true); });
   function openSummary() {
     const o = st.R.off, n = st.R.on;
     if (!o) return;
+    setReady(true);
     const k = o.K - 1, after = durLabel(st.hours);
     const rows = [
       ["Area burned (ha)", o.series.burnedHa[k], n.series.burnedHa[k]],
@@ -846,9 +878,26 @@
       `Order to leave after ${o.warning.order} vs ${n.warning.order} min; fire crews dispatched after ${o.dispatch} vs ${n.dispatch} min. ` +
       (st.settings === "advanced" ? "Advanced settings are in use. " : "") +
       `Simplified model on open data with provisional assumptions: it shows how a city could prepare; it does not predict a real fire.`;
-    dlg.showModal();
+    showDebrief();
   }
-  document.getElementById("summaryBtn").addEventListener("click", openSummary);
+  resultsBtn.addEventListener("click", () => { if (st.ready) openSummary(); });
+
+  // ---------------------------------------------------------------- settings menu
+  const menu = document.getElementById("menu"), menuBtn = document.getElementById("menuBtn");
+  function setMenu(open) {
+    if (open === !menu.inert) return;
+    menu.inert = !open;
+    menu.classList.toggle("open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    if (open) document.getElementById("menuClose").focus();
+  }
+  menuBtn.addEventListener("click", () => setMenu(menu.inert));
+  document.getElementById("menuClose").addEventListener("click", () => { setMenu(false); menuBtn.focus(); });
+  document.addEventListener("keydown", ev => {
+    if (ev.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    if (!menu.inert) { setMenu(false); menuBtn.focus(); }
+    else if (!debrief.hidden) { hideDebrief(); resultsBtn.focus(); }
+  });
 
   // ---------------------------------------------------------------- start (a link can open a moment: #t=360&view=off&map=arrival)
   setHour(st.hourIdx);
@@ -863,8 +912,9 @@
   if (hash.has("advanced")) setSettings("advanced");
   if (hash.has("at")) { const [la, lo, z] = hash.get("at").split(",").map(Number); map.setView([la, lo], z || 14); }
   if (hash.has("dur")) setDuration(Math.max(12, Math.min(Sim.MAX_H / 60, 12 * Math.round(+hash.get("dur") / 12) || 12)));
-  if (hash.has("t")) { st.t = Math.max(0, Math.min(Hmin(), +hash.get("t") || 0)); refresh(); }
+  if (hash.has("t")) { st.t = Math.max(0, Math.min(Hmin(), +hash.get("t") || 0)); if (st.R.off && st.t >= endT()) setReady(true); refresh(); }
   if (hash.has("summary")) openSummary();
   if (hash.has("about")) about.showModal();
-  window.addEventListener("resize", () => { buildCharts(); refreshPanels(); });
+  if (hash.has("menu")) setMenu(true);
+  window.addEventListener("resize", () => { if (!debrief.hidden) { buildCharts(); refreshPanels(); } });
 })();
