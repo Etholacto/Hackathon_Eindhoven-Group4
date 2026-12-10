@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navas del Rey Fire Scenario</title>
+<meta name="claude:search" content="A regional wildfire scenario simulator for a 30 by 24 km stretch of hills, reservoirs, pine and holm-oak woodland with nine towns and their urbanisations, modelled on the July 2026 Navas del Rey fire west of Madrid. Click to start a fire, set wind, dryness, start time and firefighting effort, and watch a multi-day fire with day and night cycles spread over terrain, block roads and drive town evacuations. Compares the simulated burnt area with the satellite perimeter and runs an ensemble for burn probability.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a regional incident map for a jury, calm and exact
+   IDEA a fire-service operations plate: shaded relief, fuel tints, towns, roads, the fire front and a clock
+   PICTURE the shaded-relief map with the fire, large, town names on it
+   COLOUR white ground, near-black ink, fire orange accent; map tints from the land itself
+   TYPE Barlow Condensed for titles and figures, Inter for text
+   LAYOUT title and figures across the top; map left, controls right; phone stacks title, map, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15110f);--ink:light-dark(#1d1612,#f1ebe6);--mute:light-dark(#6b605a,#a99d96);--panel:light-dark(#f6f2ef,#211b18);--line:light-dark(#e3dbd5,#3a302b);--fire:#e2491b;--hi:#d7301f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Barlow Condensed",Arial Narrow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:28px;margin-bottom:10px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:end;padding-bottom:18px}
+.lede{margin:8px 0 0;color:var(--mute);max-width:58ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.kpi{background:var(--bg);padding:10px 14px}
+.kpi b{display:block;font:700 clamp(26px,3.2vw,38px)/1 "Barlow Condensed",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute);line-height:1.3;display:block;margin-top:4px}
+.kpi.fire b{color:var(--fire)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.fig{position:relative;aspect-ratio:560/446;border-radius:6px;overflow:hidden;background:#2a2320;cursor:crosshair}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.ov{position:absolute;background:rgba(20,16,14,.8);color:#fff;border-radius:6px;pointer-events:none;font-size:13px}
+.clock{left:10px;top:10px;padding:4px 10px;font:600 20px/1.2 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.wind{top:10px;right:10px;padding:6px 10px 6px 6px;display:flex;align-items:center;gap:6px}
+.wind svg{width:34px;height:34px}
+.hint{left:10px;bottom:10px;padding:4px 10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:grid;gap:12px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.ctl label output{font-weight:500;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;height:40px;accent-color:var(--fire);margin:0}
+select{width:100%;font:16px Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);margin-top:4px}
+.chk{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--fire)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+.go{background:var(--fire);border-color:var(--fire);color:#fff}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:4px}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.read{display:grid;grid-template-columns:auto auto;gap:2px 12px;font-size:14px;border-top:1px solid var(--line);padding-top:10px;margin:0}
+.read dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.read dt{color:var(--mute)}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog div{height:100%;width:0;background:var(--fire)}
+.small{font-size:13px;color:var(--mute);margin:0}
+.lower{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;border-top:1px solid var(--line)}
+.chart{position:relative;height:240px}.chart svg{position:absolute;inset:0;width:100%;height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:6px 8px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.notes p,.notes li{font-size:15px}
+.notes ul{padding-left:18px;margin:6px 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+@media(max-width:900px){.top,.main,.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.hint{display:none}}
+</style>
+</head>
+<body>
+<header class="band wrap top">
+  <div>
+    <h1 id="h1">Fire scenario</h1>
+    <p class="lede" id="lede"></p>
+  </div>
+  <div class="kpis" aria-live="polite">
+    <div class="kpi fire"><b id="kArea">0 ha</b><span id="kAreaL">burnt in the simulation; the satellite perimeter was 19,939 ha</span></div>
+    <div class="kpi"><b id="kHomes">0</b><span>homes in areas the fire reached</span></div>
+    <div class="kpi fire"><b id="kExp">0</b><span>residents still home when the fire reached them</span></div>
+    <div class="kpi"><b id="kTowns">0</b><span>municipalities with homes reached</span></div>
+  </div>
+</header>
+
+<main class="band wrap main" style="padding-top:0">
+  <div>
+    <div class="fig" id="fig">
+      <canvas id="cv" aria-label="Shaded relief map with towns, roads and fire spread"></canvas>
+      <div class="ov clock" id="clock">Day 1 15:00</div>
+      <div class="ov wind"><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18" fill="none" stroke="#fff" stroke-opacity=".35"/><g id="arrow"><path d="M0,-14 L0,12 M-6,6 L0,13 L6,6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg><span id="windTxt"></span></div>
+      <div class="ov hint" id="hint">Click the map to start a fire, use the example point, or replay the reported starts (yellow numbers).</div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <ol class="small" id="startList"></ol>
+    <p class="small" style="margin-top:6px">Real landscape on a 50 m grid: land cover from ESA WorldCover, relief from the Copernicus elevation model, roads from OpenStreetMap and homes from Catastro, the same area as the team's main model. See what is real and what is assumed below.</p>
+  </div>
+
+  <aside class="panel" aria-label="Controls">
+    <div class="ctl"><label for="scen">Area</label><select id="scen"></select></div>
+    <div class="ctl"><label for="wmode">Weather</label>
+      <select id="wmode"><option value="era5">Hour by hour: real weather of the fire year (ERA5 reanalysis)</option><option value="real" selected>Hour by hour: typical year from the nearest weather station</option><option value="fixed">Fixed scenario, set by hand</option></select></div>
+    <div id="realW">
+      <div class="ctl"><label for="wdate">Fire starts on <span class="small">(day of the typical year; the year is the fire's own)</span></label><input type="date" id="wdate"></div>
+      <div class="btns"><button id="wWorst">Worst fire-weather hour</button><button id="wReal">Date of the real fire</button></div>
+    </div>
+    <div id="fixW">
+    <div class="ctl"><label for="wdir">Wind from <output id="wdirO"></output></label><input type="range" id="wdir" min="0" max="355" step="5" value="225"></div>
+    <div class="ctl"><label for="wspd">Afternoon wind <output id="wspdO"></output></label><input type="range" id="wspd" min="0" max="20" step="1" value="9"></div>
+    <div class="ctl"><label for="dry">Fuel dryness</label>
+      <select id="dry"><option value="1">Summer afternoon</option><option value="1.35" selected>Heat wave: over 35 °C, under 20% humidity</option><option value="1.6">Extreme: heat wave after a dry spring</option></select></div>
+    </div>
+    <div class="ctl"><label for="hour">Fire starts at</label>
+      <select id="hour"><option value="0">00:00</option><option value="1">01:00</option><option value="2">02:00</option><option value="3">03:00</option><option value="4">04:00</option><option value="5">05:00</option><option value="6">06:00</option><option value="7">07:00</option><option value="8">08:00</option><option value="9">09:00</option><option value="10">10:00</option><option value="11">11:00</option><option value="12">12:00</option><option value="13">13:00</option><option value="14">14:00</option><option value="15">15:00</option><option value="16">16:00</option><option value="17" selected>17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option></select></div>
+    <div class="ctl"><label for="sup">Firefighting from 1 h after ignition</label>
+      <select id="sup"><option value="0">None (fire runs free)</option><option value="0.002">Light</option><option value="0.004" selected>Moderate</option><option value="0.012">Strong</option></select></div>
+    <div class="ctl"><label for="trig">Evacuation order</label>
+      <select id="trig"><option value="route" selected>Before the escape route is forecast to close</option><option value="dist">When the fire is within 5 km</option></select></div>
+    <div class="ctl"><label for="alert">Order reaches residents</label>
+      <select id="alert"><option value="15">after 15 min</option><option value="30" selected>after 30 min</option><option value="60">after 60 min</option></select></div>
+    <label class="chk"><input type="checkbox" id="plan"> 100 m cleared strips around towns and urbanisations</label>
+    <div class="ctl"><label for="spd">Speed</label>
+      <select id="spd"><option value="20">20 sim minutes per second</option><option value="60" selected>1 sim hour per second</option><option value="180">3 sim hours per second</option></select></div>
+    <div class="btns"><button id="exIgn">Start at the example point</button><button id="rpIgn">Replay the reported starts</button></div>
+    <div class="btns"><button class="go" id="play" disabled>Play</button><button id="reset">Clear fire</button></div>
+    <dl class="read">
+      <dt>Weather now</dt><dd id="rWx">–</dd>
+      <dt>Burnt area</dt><dd id="rArea">0 ha</dd>
+      <dt>Burning or smouldering</dt><dd id="rAct">0 ha</dd>
+      <dt>Roads blocked</dt><dd id="rRoad">0 km</dd>
+      <dt>Residents evacuated</dt><dd id="rEv">0</dd>
+      <dt>Residents cut off now</dt><dd id="rCut">0</dd>
+    </dl>
+    <div class="ctl"><label>Map view</label><div class="seg"><button id="vFire" aria-pressed="true">Fire</button><button id="vProb" aria-pressed="false">Burn chance</button></div></div>
+    <button id="ens" disabled>Run 8 fires from this start, with and without the plan</button>
+    <div><div class="prog"><div id="prog"></div></div><p class="small" id="progT" style="margin-top:6px">Start a fire first; the ensemble reruns it for 24 h with fresh randomness.</p></div>
+  </aside>
+</main>
+
+<section class="band wrap lower">
+  <div>
+    <h2>Burnt area over time against the satellite perimeter</h2>
+    <div class="chart"><svg id="ch" role="img" aria-label="Line chart of simulated burnt area over time with the satellite figure as a reference line"></svg></div>
+    <p class="small" style="margin-top:6px">Grey bands are night (21:00 to 07:00), when cooler, damper air and lighter wind slow the fire.</p>
+  </div>
+  <div class="notes">
+    <h2>Towns</h2>
+    <div class="scroll"><table class="stack" id="tT"><thead><tr><th>Town</th><th class="n">Residents</th><th class="n">Fire arrives</th><th class="n">Still home</th><th>Status</th><th class="n">Chance reached (plan off / on)</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band wrap lower">
+  <div class="notes">
+    <h2>How the scenario works</h2>
+    <p>The map is a grid of 50 m cells over the real landscape. Every simulated minute a burning cell can ignite each of its eight neighbours. The chance per minute is the neighbour's spread rate × wind factor × slope factor × dryness × calibration (0.32) ÷ 50 m × the neighbour's moisture factor. A cell stays alight while the front crosses it (50 m at its no-wind spread rate) or for its own flaming time, whichever is longer, so over a cell's life the chance of passing the fire to a downwind neighbour depends on wind and slope, and the spread rate sets how fast it goes.</p>
+    <table class="stack small"><thead><tr><th>Fuel</th><th class="n">Spread rate (m/min)</th><th class="n">Flaming (min)</th><th class="n">Smoulders (min)</th><th class="n">Moisture of extinction (%)</th><th class="n">Firefighting effect</th><th>Embers</th></tr></thead><tbody id="fuelT"></tbody></table>
+    <p class="small">Spread rates are the no-wind rates on a dry summer afternoon before the calibration factor. The moisture factor is 1 at dryness 1 or above, falls linearly to 0 at the fuel's threshold, and stops the fuel carrying fire below it: grass and cereal stop on a humid night, woodland keeps creeping. Firefighting puts a burning cell out with a small chance per minute, times the fuel's firefighting effect: four times easier in grass and cereal than in scrub, half as easy in pine. All values are placeholders, ordered after published fuel models, not calibrated fuel by fuel.</p>
+    <ul>
+      <li><b>Wind</b>: an elliptical fire shape as in the Anderson and Rothermel fire models. The head runs exp(0.26 × wind speed) times faster than in calm air; the ellipse's length-to-breadth ratio follows Anderson's formula from the mid-flame wind (0.4 × the 10 m wind), up to 8, so strong winds make long, narrow fires.</li>
+      <li><b>Slope</b>: fire roughly doubles its speed for every 10° uphill and slows going down.</li>
+      <li><b>Weather, hour by hour</b> (default): every simulated hour takes its temperature, humidity, wind speed and wind direction from the typical weather year (TMYx 2011–2025, climate.onebuilding.org) of the station nearest the area: Madrid-Cuatro Vientos for Navas del Rey, Athens Eleftherios Venizelos airport (Spata, about 13 km south of Mati) for Mati. Values are interpolated between hours. Dryness = 1 + (30 − humidity)/40 + (temperature − 30)/20, between 0.4 and 2.5, the formula of the team's main model (<code>src/demo</code>). So the fire lies down at night and turns with the wind. A typical year is a composite of real months, not the weather of the fire's own day. For Mati that matters: the typical 23 July at Spata has a north-east breeze, while the real fire was driven by a strong westerly.</li>
+      <li><b>Weather, fixed scenario</b>: wind and dryness set by hand, peaking at 15:00. At 03:00 the wind is 60% and dryness 45% of the afternoon value.</li>
+      <li><b>Ignition</b>: a click or the example point lights a circle of 150 m radius.</li>
+      <li><b>Embers</b>: burning pine, mixed forest and buildings throw embers 100 m to about 1.6 km downwind.</li>
+      <li><b>Firefighting</b>: from one hour after ignition, each burning cell has a small chance per minute of being put out, more at night. It stands in for crews and aircraft. Calibration against the two real fires, with one set of values for both: spread factor 0.3, wind coefficient 0.26, and the dryness thresholds in the fuel table. Each area uses its example point, default weather and moderate firefighting.
+        <br><b>Mati 2018</b> (real: 1,276 ha; the front reached the sea about 6 km east within roughly 1.5 to 2 hours): six runs give 1,410–1,740 ha, mean 1,580 ha. The front passes 5.5 km east after about 2 hours.
+        <br><b>Navas del Rey 2026</b> (real: 19,939 ha over 23–26 July): eight runs over four days give 1,900–19,700 ha, median about 11,500 ha. A quarter of the fires are held on the first night; the others grow to 8,500–19,700 ha. The real fire sits at the top of that range, as an escaped fire does.
+        <br>Navas del Rey uses typical-year weather, not the real weather of July 2026, and Mati a hand-set westerly; real hourly weather for both days would tighten the match.</li>
+      <li><b>Smouldering</b>: woodland and buildings keep smouldering for hours after the flames pass, with a weak chance of rekindling the edge. That carries the fire through the night.</li>
+      <li><b>Evacuation orders</b> (default: route-based, after the team's main model): every 30 simulated minutes the page forecasts when the fire will reach each cell over the next 6 hours, using the weather forecast and the expected spread rate, without embers or firefighting, and calibrated to run a little ahead of the simulated fire. From that it works out, for every home, the latest time residents can leave and still drive out before a road on the way closes (fire beside it or smoke over it) or the fire reaches the home. Each home is ordered out once that time is closer than the order delay + 90 minutes to leave + 30 minutes margin, so only the threatened parts of a municipality move. The alternative orders a whole municipality once the fire is within 5 km of its centre.</li>
+      <li><b>People</b>: the order reaches residents a set time after it is issued. Then each home empties over 90 minutes if it has an open road to a shelter in a town the fire has not reached, or to the edge of the map. Roads block when fire burns beside them or smoke drifts over them. Homes use the nearest real road within about 1.2 km. About 940 residents live on OSM roads that do not connect to the rest of the network; they count as cut off from the start.</li>
+    </ul>
+  </div>
+  <div class="notes">
+    <h2>What is real and what is assumed</h2>
+    <p id="facts"></p>
+    <p><b>Real data on the map</b>, built on a 50 m grid by <code>make_region_data.js</code> from local OpenStreetMap extracts (Geofabrik) in <code>data/osm/</code>:</p>
+    <ul id="dataList"></ul>
+    <p><b>Assumed</b>: spread rates per fuel class, firefighting and evacuation behaviour, and anything the facts above mark as approximate.</p>
+    <details><summary>Data plan for a real reconstruction</summary>
+      <ul>
+        <li>Perimeter and daily progression: EFFIS burnt area and active-fire hotspots.</li>
+        <li>Terrain: IGN digital elevation model (MDT05) at 5 m.</li>
+        <li>Fuel: Mapa Forestal de España mapped to fuel models, to separate dry pasture from scrub and dehesa better than WorldCover can.</li>
+        <li>Buildings and homes: Catastro; residents: INE padrón.</li>
+        <li>Weather: AEMET hourly station data for 23 to 26 July 2026.</li>
+        <li>Roads and facilities: OSM and the IGN road network.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<script src="weather-madrid.js"></script>
+<script src="weather-athens.js"></script><script src="weather-navas-2026.js"></script><script src="weather-mati-2018.js"></script>
+<script>
+// scenario loader: region.html?scenario=<name> loads scenarios/<name>.js, built by make_region_data.js (default: navas-del-rey)
+(function(){var p=new URLSearchParams(location.search).get('scenario')||'navas-del-rey';if(!/^[\w-]+$/.test(p))p='navas-del-rey';document.write('<script src="scenarios/'+p+'.js"><\/script>')})();
+</script>
+<script>
+{
+const RG=window.REGION;document.title=RG.name;
+// areas the page knows; add a line here after building scenarios/<id>.js with make_region_data.js
+const SCEN={
+  'navas-del-rey':{title:'Navas del Rey fire, Madrid 2026',h1:'A four-day fire in the hills west of Madrid',
+    year:2026,facts:'<b>From the source</b> (<a href="https://bosques.eu/incendio/navas-del-rey-2026/">bosques.eu</a>, from the EFFIS satellite perimeter, id 592438): 19,939 ha burnt between 23 and 26 July 2026 across nine municipalities. The perimeter and the ignition point are not in the source; the example point is the team\'s choice, in scrub 5 km SSW of Navas del Rey.',
+    ui:{wmode:'era5',day:203,hour:16},real:{day:203,hour:16},
+    // reported starts (news reports, not an official record); t = minutes after 16:00 on 23 July when the replay lights it
+    starts:[{lat:40.3569,lon:-4.3680,t:0,name:'San Martín de Valdeiglesias, M-501 km 57',when:'23 Jul, about 16:00',note:'A car burning on the hard shoulder (suspected cause); spread to Pelayos de la Presa. Km 57 placed by distance along the M-501 in OpenStreetMap, so about ±1 km.',src:'https://www.alertadigital.com/2026/07/24/los-peores-incendios-en-la-historia-de-madrid-se-unen-en-un-solo-frente-6-000-hectareas-y-mas-desalojos-en-navas-del-rey-colmenar-y-chapineria/'},
+      {lat:40.3093,lon:-4.2500,t:60,name:'Villa del Prado',when:'23 Jul, afternoon',note:'A separate fire. The start is not published; the marker is the Caravan Garden urbanisation, where an evacuation alert went out at about 17:20. The replay lights it at 17:00, an assumption.',src:'https://www.alertadigital.com/2026/07/24/los-peores-incendios-en-la-historia-de-madrid-se-unen-en-un-solo-frente-6-000-hectareas-y-mas-desalojos-en-navas-del-rey-colmenar-y-chapineria/'},
+      {lat:40.231,lon:-4.391,t:0,name:'Almorox (Toledo), off the map to the south',when:'22 Jul',note:'Started a day earlier in Toledo province and joined the other two into one front. The replay assumes it reaches the map edge south of Villa del Prado at 16:00 on 23 July.',src:'https://www.alertadigital.com/2026/07/24/los-peores-incendios-en-la-historia-de-madrid-se-unen-en-un-solo-frente-6-000-hectareas-y-mas-desalojos-en-navas-del-rey-colmenar-y-chapineria/'}]},
+  'mati-2018':{title:'Mati fire, Attica 2018',year:2018,h1:'The Mati fire: from Penteli to the sea in one afternoon',
+    facts:'<b>From the sources</b>: on 23 July 2018 a fire started at about 16:41 near houses in Daou, Penteli (a security video, reported by Kathimerini via <a href="https://en.wikipedia.org/wiki/2018_Attica_wildfires">Wikipedia</a>). Driven by gusts up to 124 km/h (National Observatory of Athens), it ran east through Neos Voutzas, Mati and Kokkino Limanaki to the coast north of Rafina within hours; 104 people died. Copernicus EMS mapped 1,276 ha burnt (<a href="https://mapping.emergency.copernicus.eu/activations/EMSR300">EMSR300</a>, Rafina area). <b>Approximate</b>: the exact ignition point is not published, so the example point (38.070 N, 23.937 E) only places it in Daou; the default wind (from the west, 15 m/s afternoon mean) and the heat-wave dryness are assumptions consistent with the fire running east, not measurements. The hourly option uses the Athens airport typical year instead, whose 23 July has a north-east breeze.',
+    ui:{wmode:'fixed',dir:270,u:15,dry:1.35,hour:16},real:{day:203,hour:16},
+    starts:[{lat:38.0697,lon:23.9369,t:0,name:'Daou, Penteli',when:'23 Jul 2018, 16:41',note:'Reported as a clearing near houses in Daou; the exact point is not published, so the marker is approximate.',src:'https://en.wikipedia.org/wiki/2018_Attica_wildfires'}]}};
+const SC=SCEN[RG.scenario]||{title:RG.name,h1:RG.name,facts:'',ui:{}};
+document.querySelector('.fig').style.aspectRatio=`${RG.nx}/${RG.ny}`;
+const CELL=RG.cell,TICK=60,KM=1000/CELL,GW=RG.nx,GH=RG.ny,N=GW*GH,EFFIS=RG.effis||0,HMAX=4*24*60;
+const $=id=>document.getElementById(id);
+let seed=11;
+const rnd=()=>{seed=seed*16807%2147483647;return (seed-1)/2147483646};
+const inG=(x,y)=>x>=0&&y>=0&&x<GW&&y<GH;
+// ---------- fuels: r = spread rate m/min, calm summer afternoon (placeholder); d = flaming minutes; s = smouldering minutes; e = throws embers ----------
+// x = how easily firefighting puts a burning cell out, relative to scrub: low-intensity grass and cereal fires are easy, pine crown fires hard (placeholder)
+const FUEL=[{n:'Bare rock, paved or main road',r:0,d:0,s:0,x:1},{n:'Mediterranean scrub',r:5,d:6,s:30,x:1,mx:25},{n:'Grassland',r:8,d:2,s:0,x:4,mx:15},{n:'Pine forest',r:3,d:20,s:240,e:1,x:.5,mx:30},{n:'Farmland, dry cereal',r:7,d:2,s:0,x:4,mx:15},{n:'Town or urbanisation',r:0,d:60,s:240,e:1,x:1,mx:30},{n:'Woodland-scrub mosaic',r:4,d:8,s:60,x:1.5,mx:25},{n:'Water',r:0,d:0,s:0,x:1},{n:'Broadleaf woodland (holm oak)',r:2,d:15,s:300,x:1,mx:25},{n:'Mixed forest',r:2.5,d:18,s:240,e:1,x:.6,mx:30}];
+// Fuel moisture. M = moisture of fine dead fuel, % of dry weight: from temperature and humidity with Simard's (1968) equilibrium
+// moisture formulas in hourly weather, or from the dryness setting in the fixed scenario (dryness 1 = 6 %). Spread scales with
+// Rothermel's (1972) moisture damping 1 - 2.59r + 5.11r^2 - 3.52r^3, r = M / the fuel's moisture of extinction mx, relative to 6 %,
+// and is zero at or above mx: grass and cereal stop carrying fire on a humid night (mx 15 %), scrub and woodland hold out longer.
+const M_REF=6;
+const emc=(T,RH)=>{const F=T*9/5+32;return RH<10?.03229+.281073*RH-.000578*RH*F:RH<50?2.22749+.160107*RH-.01478*F:21.0606+.005565*RH*RH-.00035*RH*F-.483199*RH};
+const dampR=r=>r>=1?0:1-2.59*r+5.11*r*r-3.52*r*r*r;
+const etaOf=(f,M)=>{const mx=FUEL[f].mx;return mx?dampR(Math.max(0,M)/mx)/dampR(M_REF/mx):1};
+const heatOf=M=>(250+11.16*M_REF)/(250+11.16*Math.max(1,M)); // heat needed to ignite wetter fuel (Rothermel's preignition heat), relative to 6 %
+const CAL=.12; // calibration factor on all spread rates, one value for every area; see the notes for how it was set
+const SMOULDER=.25; // spread from a smouldering cell, relative to flaming
+const COL=[[205,198,186],[160,142,88],[214,198,130],[44,84,54],[228,210,152],[150,120,110],[132,134,80],[86,140,178],[100,118,66],[68,102,64]];
+// ---------- landscape: real data, built by make_region_data.js ----------
+// fuel from ESA WorldCover 10 m (with OSM leaf type for forests), homes from Catastro, roads from OSM, relief from Copernicus DEM
+const dec=(b64,T)=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new T(u.buffer)};
+const fuel=dec(RG.fuel,Uint8Array),roadC=dec(RG.road,Uint8Array),zone=dec(RG.zone,Int8Array),uk=dec(RG.uk,Uint8Array),VUL=dec(RG.vul,Uint8Array);
+const elev=Float32Array.from(dec(RG.elev,Int16Array)),dw=Float32Array.from(dec(RG.dw10,Uint16Array),v=>v/10),strip=new Uint8Array(N);
+// main roads act as firebreaks; minor roads and tracks do not stop the fire but can be driven
+const road=new Uint8Array(N);for(let i=0;i<N;i++)if(roadC[i]){road[i]=1;if(roadC[i]===2&&fuel[i]!==5)fuel[i]=0}
+const TOWNS=RG.towns.map(t=>[t.name.replace(/\s+Municipal Unit$/,''),t.x,t.y,t.residents]),NT=TOWNS.length,TC=TOWNS.map(t=>[t[1],t[2]]);
+// cleared strips (plan): wildland within 100 m of a town or urbanisation
+for(let i=0;i<N;i++){if(fuel[i]!==5)continue;const x=i%GW,y=(i-x)/GW;for(let yy=y-2;yy<=y+2;yy++)for(let xx=x-2;xx<=x+2;xx++)if(inG(xx,yy)){const j=yy*GW+xx;if(FUEL[fuel[j]].r>0)strip[j]=1}}
+// spread rates per scenario, slope factors per neighbour
+const DX=[-1,0,1,-1,1,-1,0,1],DY=[-1,-1,-1,0,0,1,1,1],DL=DX.map((d,k)=>Math.hypot(d,DY[k]));
+const vul=i=>VUL[i]/100;
+const RATE=[0,1].map(pl=>{const r=new Float32Array(N);for(let i=0;i<N;i++)r[i]=pl&&strip[i]?0:fuel[i]===5?1.5*vul(i):FUEL[fuel[i]].r;return r});
+const SL=new Float32Array(N*8);for(let i=0;i<N;i++){const x=i%GW,y=(i-x)/GW;for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(!inG(nx,ny))continue;
+  const th=Math.atan((elev[ny*GW+nx]-elev[i])/(CELL*DL[k]))*180/Math.PI;SL[i*8+k]=Math.min(8,Math.max(.3,Math.exp(.0693*th)))}}
+// homes, residents, access roads, shelters, exits
+const U=[];for(let i=0;i<N;i++)if(fuel[i]===5)U.push(i);
+const UI=new Int32Array(N).fill(-1);U.forEach((i,k)=>UI[i]=k);
+const RES=U.map(i=>dw[i]*2.5),TRES=Array(NT).fill(0);U.forEach((i,k)=>TRES[zone[i]]+=RES[k]);
+const ACC=U.map(i=>{const x=i%GW,y=(i-x)/GW,a=[];for(let r=3;r<=23&&!a.length;r+=4)for(let yy=y-r;yy<=y+r;yy++)for(let xx=x-r;xx<=x+r;xx++)if(inG(xx,yy)&&road[yy*GW+xx])a.push(yy*GW+xx);return a});
+const SHEL=TC.map(([cx,cy])=>{let a=[];for(let r=4;r<=12&&!a.length;r+=4){a=[];for(let yy=cy-r;yy<=cy+r;yy++)for(let xx=cx-r;xx<=cx+r;xx++)if(inG(xx,yy)&&road[yy*GW+xx])a.push(yy*GW+xx)}return a});
+const EXITS=[];for(let i=0;i<N;i++)if(road[i]){const x=i%GW,y=(i-x)/GW;if(x===0||y===0||x===GW-1||y===GH-1)EXITS.push(i)}
+const bfs=(src,blk)=>{const d=new Int32Array(N).fill(-1),q=new Int32Array(N);let h=0,t=0;for(const i of src)if(!blk[i]&&d[i]<0){d[i]=0;q[t++]=i}
+  while(h<t){const i=q[h++],x=i%GW,v=d[i]+1;
+    if(x>0&&road[i-1]&&!blk[i-1]&&d[i-1]<0){d[i-1]=v;q[t++]=i-1}
+    if(x<GW-1&&road[i+1]&&!blk[i+1]&&d[i+1]<0){d[i+1]=v;q[t++]=i+1}
+    if(i>=GW&&road[i-GW]&&!blk[i-GW]&&d[i-GW]<0){d[i-GW]=v;q[t++]=i-GW}
+    if(i<N-GW&&road[i+GW]&&!blk[i+GW]&&d[i+GW]<0){d[i+GW]=v;q[t++]=i+GW}}return d};
+// ---------- simulation ----------
+const YEAR=SC.year||2026;
+// hourly weather within 100 km: the reanalysis of the fire's own year if there is one, and the nearest typical-year station file
+const nearW=pred=>{const la=(RG.bounds[1]+RG.bounds[3])/2,lo=(RG.bounds[0]+RG.bounds[2])/2;let best=null,bd=100;
+  for(const w of window.WEATHERS||[]){if(!pred(w))continue;const d=Math.hypot(la-w.lat,(lo-w.lon)*Math.cos(la*Math.PI/180))*111;if(d<bd){bd=d;best=w}}return best};
+const WERA=nearW(w=>w.kind==='reanalysis'&&w.year===YEAR),WTYP=nearW(w=>w.kind!=='reanalysis');
+let WX=WTYP||WERA;
+// worst fire-weather hour of the station's year (June to September, 12:00-19:00), scored like the team's main model
+const WORST=(()=>{if(!WX)return 194*24+17;const sc=i=>WX.t[i]-.5*WX.rh[i]+2*WX.ws[i];let b=-1;for(let i=0;i<8760;i++){const d=Math.floor(i/24),h=i%24;if(d>150&&d<273&&h>=12&&h<=19&&(b<0||sc(i)>sc(b)))b=i}return b})();
+const ui=Object.assign({wmode:WX?'real':'fixed',day:Math.floor(WORST/24),dir:225,u:9,dry:1.35,hour:WORST%24,sup:.004,alert:30,trig:'route',plan:false,spd:60,view:'fire',play:false},SC.ui);if(!WX)ui.wmode='fixed';
+
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],dateOf=d=>{const x=new Date(Date.UTC(YEAR,0,1+d));return `${x.getUTCDate()} ${MON[x.getUTCMonth()]}`};
+// weather at t simulated minutes after ignition: {u m/s, dir from (deg), dry, T, RH}
+const wxAt=t=>{if(ui.wmode!=='fixed'&&WX){const h=ui.day*24+ui.hour+t/60,i0=Math.floor(h),a=h-i0,j0=i0%8760,j1=(j0+1)%8760;
+    const T=WX.t[j0]*(1-a)+WX.t[j1]*a,RH=WX.rh[j0]*(1-a)+WX.rh[j1]*a,r0=WX.wd[j0]*Math.PI/180,r1=WX.wd[j1]*Math.PI/180;
+    const vx=WX.ws[j0]*Math.sin(r0)*(1-a)+WX.ws[j1]*Math.sin(r1)*a,vy=WX.ws[j0]*Math.cos(r0)*(1-a)+WX.ws[j1]*Math.cos(r1)*a;
+    const M=emc(T,RH),wm=ui.wmode==='era5'?(SC.wmul||1):1;return {u:Math.hypot(vx,vy)*wm,dir:(Math.atan2(vx,vy)*180/Math.PI+360)%360,M,dry:heatOf(M),T,RH}}
+  const f=diurnal(t),M=M_REF/(ui.dry*(.45+.55*f));return {u:ui.u*(.6+.4*f),dir:ui.dir,M,dry:heatOf(M)}};
+const hhmm=m=>`${String(Math.floor(m%1440/60)).padStart(2,'0')}:${String(Math.floor(m%60)).padStart(2,'0')}`;
+const clockOf=t=>{const m=ui.hour*60+t,d=Math.floor(m/1440);return `${ui.wmode!=='fixed'&&WX?dateOf(ui.day+d):'Day '+(d+1)} ${hhmm(m)}`};
+const diurnal=t=>{const h=((ui.hour*60+t)/60)%24;return .5+.5*Math.cos((h-15)/24*2*Math.PI)};
+// wind: an elliptical fire shape (Anderson 1983, as used with Rothermel): head rate = exp(K_WIND × u), length-to-breadth ratio
+// LB from Anderson's formula with the mid-flame wind taken as 0.4 × the 10 m wind (in mph), at most 8, and a neighbour at angle a from downwind gets head × (1 − e)/(1 − e cos a), e = sqrt(1 − 1/LB²).
+// The earlier exp(K u cos a) let diagonal neighbours run nearly as fast as the head, so wind-driven fires came out about twice too wide.
+const K_WIND=.32,WIND_CAP=1e9; // head-fire wind factor exp(K_WIND × u), capped: Rothermel's wind limit, where stronger wind no longer speeds the head
+const windF=(from,u)=>{const to=(from+180)*Math.PI/180,wx=Math.sin(to),wy=-Math.cos(to),head=Math.min(WIND_CAP,Math.exp(K_WIND*u)),um=u*.4*2.237,LB=Math.min(8,Math.max(1,.936*Math.exp(.2566*um)+.461*Math.exp(-.1548*um)-.397)),e=Math.sqrt(1-1/(LB*LB));
+  return DX.map((dx,k)=>head*(1-e)/(1-e*(dx*wx+DY[k]*wy)/DL[k])/DL[k])};
+const newSim=plan=>({plan,st:new Uint8Array(N),tm:new Uint16Array(N),dry:1,sm:new Uint16Array(N),za:new Int32Array(NT).fill(-1),zo:new Int32Array(NT).fill(-1),zl:new Float64Array(NT).fill(Infinity),LZ:new Float64Array(NT).fill(Infinity),LH:new Float64Array(U.length).fill(Infinity),ho:new Int32Array(U.length).fill(-1),fcT:-1,act:[],burntL:[],t:0,burnt:0,homes:0,zr:new Int32Array(NT).fill(-1),home:Float32Array.from(RES),evac:0,exp:0,cut:0,blk:null,blkN:0,log:[],ign:[],alerted:false});
+// a cell stays alight while the front crosses it (50 m at its no-wind spread rate) or for its own flaming time, whichever is longer;
+// otherwise fast fuels with short flames (grass, cereal) went out before they could pass the fire on
+const ignite=(s,i)=>{const r=RATE[s.plan?1:0][i]*CAL*s.dry;s.st[i]=1;s.tm[i]=Math.max(1,FUEL[fuel[i]].d,Math.min(360,r>0?Math.round(CELL/r):FUEL[fuel[i]].d));s.act.push(i);s.burntL.push(i);s.burnt++;if(fuel[i]===5){s.homes+=dw[i];const z=zone[i];if(s.zr[z]<0)s.zr[z]=s.t}};
+const step=(s,R)=>{const f=diurnal(s.t),w=wxAt(s.t),u=w.u,dry=w.dry,wf=windF(w.dir,u),to=(w.dir+180)*Math.PI/180,rate=RATE[s.plan?1:0],k0=TICK/60/CELL*dry*CAL,act=s.act;
+  const q=s.t>60?ui.sup*(1.6-f):0,eta=FUEL.map((F,k)=>etaOf(k,w.M));s.act=[];s.t++;s.dry=dry;
+  const fast=[]; // cells reached in under a minute: they spread on within the same minute with the time left (otherwise no front could beat 50 m/min)
+  for(const i of act){const x=i%GW,y=(i-x)/GW,fl=s.st[i]===1,kf=fl?k0:k0*SMOULDER;
+    if(q&&R()<q*FUEL[fuel[i]].x){s.st[i]=2;continue}
+    let open=0;
+    for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const j=ny*GW+nx;if(s.st[j]||rate[j]<=0)continue;
+      open++;const p=rate[j]*wf[k]*SL[i*8+k]*kf*eta[fuel[j]];if(R()<p){ignite(s,j);open--;if(p>1)fast.push(j,1-1/p)}}
+    if(fl&&FUEL[fuel[i]].e&&R()<.002*u){const a=to+(R()-.5)*.6,d=2+R()*u*1.5,tx=Math.round(x+Math.sin(a)*d),ty=Math.round(y-Math.cos(a)*d);
+      if(inG(tx,ty)){const j=ty*GW+tx;if(!s.st[j]&&rate[j]>0&&R()<Math.min(1,rate[j]*dry/6)*eta[fuel[j]])ignite(s,j)}}
+    if(fl){if(--s.tm[i]>0){s.act.push(i);continue}const sm=FUEL[fuel[i]].s;if(sm&&open){s.st[i]=3;s.sm[i]=sm;s.act.push(i)}else s.st[i]=2}
+    else if(--s.sm[i]>0&&open)s.act.push(i);else s.st[i]=2}
+  for(let n=0;n<fast.length;n+=2){const i=fast[n],b=fast[n+1],x=i%GW,y=(i-x)/GW;
+    for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const j=ny*GW+nx;if(s.st[j]||rate[j]<=0)continue;
+      const p=rate[j]*wf[k]*SL[i*8+k]*k0*eta[fuel[j]];if(R()<p*b){ignite(s,j);if(p*b>1)fast.push(j,b-1/p)}}}};
+// ---------- route-based evacuation orders (after src/demo/sim.js) ----------
+// Forecast: when does the fire reach each cell within FH minutes, at the expected spread rate (a burning cell
+// ignites a neighbour with chance p per minute, so it takes about 1/p minutes; FC corrects for a cell catching
+// from several neighbours at once). Then a max-min search back from the exits gives each road cell the latest
+// time to drive through it and still get out; each zone gets the earliest such time over its homes.
+const FH=360,FC=5,EMPTY=90,MARGIN=30,TRAV=CELL/500,BIG=1e9;
+class Heap{constructor(){this.k=[];this.v=[]}get size(){return this.k.length}
+  push(key,val){const k=this.k,v=this.v;let i=k.length;k.push(key);v.push(val);while(i>0){const p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];v[i]=v[p];i=p}k[i]=key;v[i]=val}
+  pop(){const k=this.k,v=this.v,tk=k[0],tv=v[0],lk=k.pop(),lv=v.pop(),n=k.length;if(n){let i=0;for(;;){const l=2*i+1;if(l>=n)break;const r=l+1,m=r<n&&k[r]<k[l]?r:l;if(k[m]>=lk)break;k[i]=k[m];v[i]=v[m];i=m}k[i]=lk;v[i]=lv}this.top=tk;return tv}}
+const forecast=(s,blk)=>{const t0=s.t,fc=new Float64Array(N).fill(BIG),rate=RATE[s.plan?1:0],H=new Heap(),hw=[];
+  for(let h=0;h<=FH/60+1;h++){const w=wxAt(t0+h*60);const to=(w.dir+180)*Math.PI/180;hw.push({wf:windF(w.dir,w.u),k:w.dry*CAL*FC,eta:FUEL.map((F,k)=>etaOf(k,w.M)),sx:Math.sin(to),sy:-Math.cos(to),sl:Math.round(2+w.u*.3)})}
+  for(const i of s.act){fc[i]=t0;H.push(t0,i)}
+  while(H.size){const c=H.pop(),tc=H.top;if(tc>fc[c])continue;if(tc>t0+FH)break;const x=c%GW,y=(c-x)/GW,w=hw[Math.floor((tc-t0)/60)],kc=s.st[c]===3?SMOULDER:1;
+    for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(!inG(nx,ny))continue;const j=ny*GW+nx;if(s.st[j]||rate[j]<=0)continue;
+      const p=rate[j]*w.wf[k]*SL[c*8+k]*w.k*kc*w.eta[fuel[j]]/CELL;if(p<=0)continue;const nt=tc+1/p;if(nt<fc[j]){fc[j]=nt;H.push(nt,j)}}}
+  // a road cell closes when it or a neighbour burns, or smoke from a burning cell drifts over it (as in people());
+  // roads blocked now are closed now
+  const close=new Float64Array(N).fill(BIG),mark=(x,y,t)=>{if(inG(x,y)){const j=y*GW+x;if(road[j]&&t<close[j])close[j]=t}};
+  for(let i=0;i<N;i++){const t=fc[i];if(t>=BIG)continue;const x=i%GW,y=(i-x)/GW,w=hw[Math.min(hw.length-1,Math.floor((t-t0)/60))];mark(x,y,t);
+    for(let k=0;k<8;k++)mark(x+DX[k],y+DY[k],t);for(let r=2;r<=w.sl;r++)mark(Math.round(x+w.sx*r),Math.round(y+w.sy*r),t)}
+  for(let i=0;i<N;i++)if(road[i]&&blk[i])close[i]=t0;
+  const L=new Float64Array(N).fill(-BIG),Q=new Heap(),dst=EXITS.slice();for(let t=0;t<NT;t++)if(s.zr[t]<0)for(const i of SHEL[t])dst.push(i);
+  for(const i of dst)if(close[i]>L[i]){L[i]=close[i];Q.push(-L[i],i)}
+  while(Q.size){const v=Q.pop(),lv=-Q.top;if(lv<L[v])continue;for(const u of [v-1,v+1,v-GW,v+GW]){if(u<0||u>=N||!road[u]||Math.abs(u%GW-v%GW)>1)continue;
+      const c=Math.min(lv,close[u])-TRAV;if(c>L[u]){L[u]=c;Q.push(-c,u)}}}
+  const LZ=new Float64Array(NT).fill(BIG);s.LH.fill(BIG);
+  for(let k=0;k<U.length;k++){if(s.home[k]<=0||!ACC[k].length)continue;let lk=-BIG;for(const a of ACC[k])if(L[a]>lk)lk=L[a];if(lk<=-BIG/2)continue; // its road is not connected to an exit at all: counted as cut off, not ordered by forecast
+    lk=Math.min(lk,fc[U[k]]);s.LH[k]=lk;const z=zone[U[k]];if(lk<LZ[z])LZ[z]=lk}
+  s.fc=fc;return LZ};
+// routes and people, every 10 simulated minutes
+const people=(s,adv)=>{const blk=new Uint8Array(N),w=wxAt(s.t),u=w.u,sl=Math.round(2+u*.3),to=(w.dir+180)*Math.PI/180,sx=Math.sin(to),sy=-Math.cos(to);
+  for(const i of s.act){const x=i%GW,y=(i-x)/GW;for(let k=0;k<8;k++){const nx=x+DX[k],ny=y+DY[k];if(inG(nx,ny))blk[ny*GW+nx]=1}
+    for(let r=2;r<=sl;r++){const tx=Math.round(x+sx*r),ty=Math.round(y+sy*r);if(inG(tx,ty))blk[ty*GW+tx]=1}}
+  let bn=0;for(let i=0;i<N;i++)if(road[i]&&blk[i])bn++;s.blk=blk;s.blkN=bn;
+  const src=EXITS.slice();for(let t=0;t<NT;t++)if(s.zr[t]<0)for(const i of SHEL[t])src.push(i);
+  if(ui.trig==='dist'){for(let t=0;t<NT;t++){if(s.za[t]>=0)continue;const [cx,cy]=TC[t];for(const i of s.act){const x=i%GW,y=(i-x)/GW;if((x-cx)**2+(y-cy)**2<KM*KM*25){s.za[t]=s.t+ui.alert;s.zo[t]=s.t;for(let k=0;k<U.length;k++)if(zone[U[k]]===t&&s.ho[k]<0)s.ho[k]=s.za[t];break}}}}
+  else if(s.act.length){if(s.fcT<0||s.t-s.fcT>=30){s.LZ=forecast(s,blk);s.fcT=s.t}
+    // each home is ordered out on its own deadline; the town table shows the first order per municipality
+    for(let k=0;k<U.length;k++){if(s.ho[k]>=0||s.home[k]<=0)continue;const i=U[k];if(s.st[i]||s.t>=s.LH[k]-(ui.alert+EMPTY+MARGIN)){s.ho[k]=s.t+ui.alert;const z=zone[i];if(s.za[z]<0){s.za[z]=s.ho[k];s.zo[z]=s.t}}}}
+  const d=bfs(src,blk);if(s.za.some(v=>v>=0&&s.t>=v))s.alerted=true;let cut=0;
+  for(let k=0;k<U.length;k++){const h=s.home[k];if(h<=0)continue;const i=U[k];
+    if(s.st[i]){s.exp+=h;s.home[k]=0;continue}
+    let ok=false;for(const a of ACC[k])if(d[a]>=0){ok=true;break}
+    const z=zone[i];if(!ok)cut+=h;else if(adv&&s.ho[k]>=0&&s.t>=s.ho[k]){const lv=Math.min(h,RES[k]*10/90);s.home[k]-=lv;s.evac+=lv}}
+  s.cut=cut;if(adv)s.log.push({t:s.t,ha:s.burnt/4,act:s.act.length/4})};
+// ---------- render ----------
+const cv=$('cv'),ctx=cv.getContext('2d'),off=document.createElement('canvas');off.width=GW;off.height=GH;const octx=off.getContext('2d'),img=octx.createImageData(GW,GH);
+const base=new Uint8ClampedArray(N*4),gray=new Uint8ClampedArray(N*4);
+for(let i=0;i<N;i++){const x=i%GW,y=(i-x)/GW,ex=(elev[y*GW+Math.min(GW-1,x+1)]-elev[y*GW+Math.max(0,x-1)])/(2*CELL),ey=(elev[Math.min(GH-1,y+1)*GW+x]-elev[Math.max(0,y-1)*GW+x])/(2*CELL);
+  const nz=1/Math.hypot(ex,ey,1),sh=Math.max(0,(ex*.6+ey*.6+1)*nz/1.35),lit=.55+.6*sh;
+  let c=fuel[i]===5?(uk[i]===1?[120,96,90]:[196,150,124]):road[i]?[70,62,58]:COL[fuel[i]];
+  const o=i*4;for(let k=0;k<3;k++){base[o+k]=c[k]*(fuel[i]===7?1:lit);const g=(c[0]+c[1]+c[2])/3*lit;gray[o+k]=g*.5+235*.5}base[o+3]=gray[o+3]=255}
+let live=newSim(false),ens=null,lastLog=0;
+const draw=()=>{const s=live,d=img.data;d.set(ui.view==='prob'&&ens?gray:base);
+  if(ui.view==='prob'&&ens){const pc=ens.cnt[ui.plan?1:0];for(let i=0;i<N;i++){const p=pc[i]/ens.M;if(p<=0)continue;const o=i*4,a=Math.min(1,.25+p);d[o]=d[o]*(1-a)+(p>.5?215:245)*a;d[o+1]=d[o+1]*(1-a)+(p>.5?48:170)*a;d[o+2]=d[o+2]*(1-a)+(p>.5?31:60)*a}}
+  else{for(const i of s.burntL){if(s.st[i]!==2)continue;const o=i*4;if(fuel[i]===5){d[o]=40;d[o+1]=20;d[o+2]=16}else{d[o]=d[o]*.35+20;d[o+1]=d[o+1]*.3+14;d[o+2]=d[o+2]*.3+12}}
+    if(s.blk)for(let i=0;i<N;i++)if(road[i]&&s.blk[i]){const o=i*4;d[o]=235;d[o+1]=80;d[o+2]=150}
+    for(const i of s.act){const o=i*4;if(s.st[i]===3){d[o]=150;d[o+1]=40;d[o+2]=22}else{const h=Math.random()<.5;d[o]=255;d[o+1]=h?96:204;d[o+2]=h?24:64}}}
+  octx.putImageData(img,0,0);
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(off,0,0,cv.width,cv.height);const sx=cv.width/GW,sy=cv.height/GH;
+  ctx.font=`600 ${12*dpr}px Inter,sans-serif`;ctx.textAlign='center';
+  TOWNS.forEach(([nm],t)=>{const [cx,cy]=TC[t],w=ctx.measureText(nm).width+10*dpr,x=cx*sx,y=cy*sy-12*dpr;ctx.fillStyle=s.zr[t]>=0?'rgba(150,30,20,.88)':'rgba(20,16,14,.78)';ctx.fillRect(x-w/2,y-13*dpr,w,17*dpr);ctx.fillStyle='#fff';ctx.fillText(nm,x,y)});
+  STARTS.forEach((p,n)=>{const X=(p.i%GW+.5)*sx,Y=(Math.floor(p.i/GW)+.5)*sy,r=9*dpr;ctx.save();ctx.strokeStyle='#ffd166';ctx.fillStyle='rgba(20,16,14,.85)';ctx.lineWidth=2.5*dpr;
+    if(p.off){const a=Math.atan2(p.y-Math.floor(p.i/GW),p.x-p.i%GW);ctx.beginPath();ctx.moveTo(X+Math.cos(a)*(r+9*dpr),Y+Math.sin(a)*(r+9*dpr));ctx.lineTo(X+Math.cos(a+.5)*r,Y+Math.sin(a+.5)*r);ctx.lineTo(X+Math.cos(a-.5)*r,Y+Math.sin(a-.5)*r);ctx.closePath();ctx.fillStyle='#ffd166';ctx.fill();ctx.fillStyle='rgba(20,16,14,.85)'}
+    ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#ffd166';ctx.font=`700 ${11*dpr}px Inter,sans-serif`;ctx.textBaseline='middle';ctx.fillText(String(n+1),X,Y+.5*dpr);ctx.textBaseline='alphabetic';ctx.restore()});
+  ctx.font=`600 ${12*dpr}px Inter,sans-serif`;
+  for(const i of s.ign){ctx.strokeStyle='#fff';ctx.lineWidth=2*dpr;ctx.beginPath();ctx.arc((i%GW+.5)*sx,(Math.floor(i/GW)+.5)*sy,7*dpr,0,7);ctx.stroke()}
+  const px=sx*KM*5,bx=cv.width-px-16*dpr,by=cv.height-14*dpr;ctx.fillStyle='rgba(20,16,14,.8)';ctx.fillRect(bx-8*dpr,by-20*dpr,px+16*dpr,28*dpr);ctx.fillStyle='#fff';ctx.fillRect(bx,by,px,3*dpr);ctx.fillText('5 km',bx+px/2,by-5*dpr);
+  $('clock').textContent=clockOf(s.t);$('hint').style.display=s.ign.length?'none':''};
+const fmt=v=>Math.round(v).toLocaleString('en');
+const showWx=t=>{const w=wxAt(t),d=Math.round(w.dir);$('rWx').textContent=ui.wmode!=='fixed'&&WX?`${Math.round(w.T)} °C, ${Math.round(w.RH)}% humidity, ${compass(d)} ${w.u.toFixed(1)} m/s, fuel moisture ${w.M.toFixed(1)}%`:`${compass(d)} ${w.u.toFixed(1)} m/s, fuel moisture ${w.M.toFixed(1)}%`;
+  $('windTxt').textContent=`${compass(d)} ${w.u.toFixed(1)} m/s`;$('arrow').setAttribute('transform',`rotate(${d})`)};
+const panel=()=>{const s=live;showWx(s.t);$('kArea').textContent=`${fmt(s.burnt/4)} ha`;$('kAreaL').textContent=`burnt in the simulation${EFFIS?`, ${Math.round(s.burnt/4/EFFIS*100)}% of the ${fmt(EFFIS)} ha satellite perimeter`:''}`;
+  $('kHomes').textContent=fmt(s.homes);$('kExp').textContent=fmt(s.exp);$('kTowns').textContent=`${Array.from(s.zr).filter(v=>v>=0).length} of ${NT}`;
+  $('rArea').textContent=`${fmt(s.burnt/4)} ha`;$('rAct').textContent=`${fmt(s.act.length/4)} ha`;$('rRoad').textContent=`${(s.blkN*CELL/1000).toFixed(1)} km`;$('rEv').textContent=fmt(s.evac);$('rCut').textContent=fmt(s.cut);
+  const home=Array(NT).fill(0),ord=Array(NT).fill(0);U.forEach((i,k)=>{home[zone[i]]+=s.home[k];if(s.ho[k]>=0)ord[zone[i]]+=RES[k]});
+  $('tT').tBodies[0].innerHTML=TOWNS.map(([nm],t)=>{const zr=s.zr[t],za=s.za[t],st=zr>=0?(home[t]<1?'Evacuated, fire arrived':`Fire in the municipality; ${fmt(ord[t])} of ${fmt(TRES[t])} ordered out`):za>=0?`${home[t]<1?'Evacuated':'Ordered out'}: ${fmt(ord[t])} of ${fmt(TRES[t])} residents, first order ${clockOf(s.zo[t])}`:!s.ign.length?'–':!s.act.length?'No order needed':ui.trig==='dist'?'Fire over 5 km away':s.LZ[t]<BIG/2?`No order yet; first homes must leave by ${clockOf(s.LZ[t])}`:'No order: route open for the next 6 h';
+    const ch=ens?`${Math.round(ens.zr[0][t]/ens.M*100)}% / ${Math.round(ens.zr[1][t]/ens.M*100)}%`:'–';
+    return `<tr><td data-l="Town">${nm}</td><td class="n" data-l="Residents">${fmt(TRES[t])}</td><td class="n" data-l="Fire arrives">${zr>=0?(zr/60).toFixed(1)+' h':'–'}</td><td class="n" data-l="Still home">${fmt(home[t])}</td><td data-l="Status">${st}</td><td class="n" data-l="Chance reached">${ch}</td></tr>`}).join('');
+  chart()};
+const chart=()=>{const s=$('ch'),W=s.clientWidth,H=s.clientHeight,L=live.log,m={l:56,r:12,t:12,b:28};if(!W)return;
+  const tm=Math.max(24*60,L.length?L[L.length-1].t:0),ym=Math.max(EFFIS*1.15,...L.map(r=>r.ha)),X=v=>m.l+v/tm*(W-m.l-m.r),Y=v=>H-m.b-v/ym*(H-m.t-m.b);let o='';
+  for(let t0=0;t0<tm;t0+=60){const h=((ui.hour*60+t0)/60)%24;if(h>=21||h<7)o+=`<rect x="${X(t0)}" y="${m.t}" width="${X(t0+60)-X(t0)+.5}" height="${H-m.t-m.b}" fill="currentColor" opacity=".07"/>`}
+  if(EFFIS)o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(EFFIS)}" y2="${Y(EFFIS)}" stroke="currentColor" stroke-dasharray="5 4" opacity=".7"/><text x="${W-m.r}" y="${Y(EFFIS)-6}" text-anchor="end" font-size="12" fill="currentColor">Satellite perimeter ${fmt(EFFIS)} ha</text>`;
+  if(L.length)o+=`<polyline fill="none" stroke="#e2491b" stroke-width="2.5" points="${L.map(r=>X(r.t)+','+Y(r.ha)).join(' ')}"/>`;
+  else o+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6">Click the map to start a fire</text>`;
+  const st=tm>2880?24*60:12*60;for(let t=0;t<=tm;t+=st)o+=`<text x="${X(t)}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${t/60} h</text>`;
+  for(const v of [0,10000,20000])if(v<=ym)o+=`<text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${v.toLocaleString('en')}</text>`;
+  s.innerHTML=o};
+new ResizeObserver(()=>{draw();chart()}).observe(cv);
+// ---------- live loop ----------
+let last=0,acc=0,pf=0;
+const loop=ts=>{const dt=Math.min(.1,(ts-last)/1000);last=ts;
+  if(ui.play&&live.act.length&&live.t<HMAX){acc+=dt*ui.spd;let n=0;while(acc>=1&&n<60){step(live,Math.random);acc-=1;n++;if(live.pend&&live.pend.length)live.pend=live.pend.filter(q=>{if(live.t<q.t)return true;igniteAt(live,q.i);live.ign.push(q.i);return false});if(live.t%10===0)people(live,true)}
+    if(++pf%6===0)panel()}
+  if(ui.play&&(!live.act.length||live.t>=HMAX)){ui.play=false;$('play').textContent='Play';$('play').disabled=true;people(live,false);panel()}
+  draw();requestAnimationFrame(loop)};
+const resetFire=()=>{live=newSim(ui.plan);ui.play=false;$('play').textContent='Play';$('play').disabled=true;$('ens').disabled=true;ens=null;setView('fire');panel()};
+$('fig').addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*GW),y=Math.floor((e.clientY-r.top)/r.height*GH);if(!inG(x,y))return;
+  const i=y*GW+x;if(RATE[live.plan?1:0][i]<=0&&fuel[i]!==5){$('hint').textContent='That spot cannot burn (water, road or cleared). Try another.';$('hint').style.display='';return}
+  startAt(i)});
+const IGN_R=150; // ignition circle radius, metres
+const igniteAt=(s,i)=>{const x0=i%GW,y0=Math.floor(i/GW),rc=IGN_R/CELL,rate=RATE[s.plan?1:0];
+  for(let y=Math.floor(y0-rc);y<=y0+rc;y++)for(let x=Math.floor(x0-rc);x<=x0+rc;x++){if(!inG(x,y)||Math.hypot(x-x0,y-y0)>rc)continue;const j=y*GW+x;if(!s.st[j]&&(rate[j]>0||fuel[j]===5))ignite(s,j)}};
+const startAt=i=>{if(ui.view!=='fire')setView('fire');igniteAt(live,i);live.ign.push(i);ui.play=true;$('play').textContent='Pause';$('play').disabled=false;$('ens').disabled=false;people(live,false)};
+// ---------- ensemble ----------
+let job=0;const M=8;
+const runEns=()=>{if(!live.ign.length)return;const my=++job,ign=live.ign.slice(),cnt=[new Uint8Array(N),new Uint8Array(N)],zr=[Array(NT).fill(0),Array(NT).fill(0)],area=[0,0];let r=0;
+  $('progT').textContent='Running…';
+  const chunk=()=>{if(my!==job)return;const t0=performance.now();
+    while(r<2*M&&performance.now()-t0<40){const pl=r%2;seed=900+(r>>1)*7919;const s=newSim(!!pl);for(const i of ign)igniteAt(s,i);
+      while(s.act.length&&s.t<1440)step(s,rnd);for(const i of s.burntL)cnt[pl][i]++;for(let t=0;t<NT;t++)if(s.zr[t]>=0)zr[pl][t]++;area[pl]+=s.burnt/4;r++}
+    $('prog').style.width=`${r/(2*M)*100}%`;if(r<2*M){requestAnimationFrame(chunk);return}
+    ens={cnt,zr,M,area:area.map(a=>a/M)};$('progT').textContent=`8 fires per scenario, 24 h each: mean burnt area ${fmt(ens.area[0])} ha without the plan, ${fmt(ens.area[1])} ha with it.`;setView('prob');panel()};
+  chunk()};
+$('ens').onclick=runEns;
+// ---------- controls ----------
+const compass=d=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(d/22.5)%16];
+const sync=()=>{$('wdirO').textContent=`${compass(ui.dir)} ${ui.dir}°`;$('wspdO').textContent=`${ui.u} m/s`;$('windTxt').textContent=`${compass(ui.dir)} ${ui.u} m/s`;$('arrow').setAttribute('transform',`rotate(${ui.dir})`)};
+$('wdir').oninput=e=>{ui.dir=+e.target.value;sync();panel()};$('wspd').oninput=e=>{ui.u=+e.target.value;sync();panel()};
+$('dry').onchange=e=>{ui.dry=+e.target.value};$('hour').onchange=e=>{ui.hour=+e.target.value;panel()};$('sup').onchange=e=>{ui.sup=+e.target.value};
+$('alert').onchange=e=>{ui.alert=+e.target.value};$('trig').onchange=e=>{ui.trig=e.target.value;panel()};
+const wsync=()=>{$('realW').style.display=ui.wmode!=='fixed'?'':'none';$('fixW').style.display=ui.wmode!=='fixed'?'none':'';$('wdate').value=new Date(Date.UTC(YEAR,0,1+ui.day)).toISOString().slice(0,10);$('hour').value=ui.hour;panel()};
+$('wmode').onchange=e=>{ui.wmode=e.target.value;WX=ui.wmode==='era5'?WERA:WTYP;wsync()};$('wdate').onchange=e=>{const d=Date.parse(e.target.value+'T00:00Z');if(d)ui.day=Math.min(364,Math.max(0,Math.round((d-Date.UTC(YEAR,0,1))/864e5)));wsync()};
+$('wdate').min=`${YEAR}-01-01`;$('wdate').max=`${YEAR}-12-31`;
+$('wWorst').onclick=()=>{ui.day=Math.floor(WORST/24);ui.hour=WORST%24;wsync()};const RD=SC.real||{day:203,hour:15};$('wReal').textContent=`${dateOf(RD.day)} ${String(RD.hour).padStart(2,'0')}:00, date of the real fire`;$('wReal').onclick=()=>{ui.day=RD.day;ui.hour=RD.hour;wsync()};
+$('wWorst').textContent=`Worst fire-weather hour: ${dateOf(Math.floor(WORST/24))} ${String(WORST%24).padStart(2,'0')}:00`;
+if(!WERA)$('wmode').options[0].disabled=true;if(!WTYP)$('wmode').options[1].disabled=true;if(ui.wmode==='era5'&&!WERA)ui.wmode=WTYP?'real':'fixed';if(ui.wmode==='real'&&!WTYP)ui.wmode=WERA?'era5':'fixed';WX=ui.wmode==='era5'?WERA:WTYP;$('wmode').value=ui.wmode;
+$('wdir').value=ui.dir;$('wspd').value=ui.u;$('dry').value=String(ui.dry);
+// header, notes and area selector
+{const km=v=>Math.round(v*CELL/1000);$('h1').textContent=SC.h1;
+  $('lede').textContent=`${SC.title}: ${km(GW)} × ${km(GH)} km of real landscape, with ${fmt(RG.residents||RES.reduce((a,b)=>a+b,0))} residents in ${NT} municipalities and ${fmt(RG.roadKm||0)} km of road. The fire follows wind, slope, fuel and the weather.`;
+  $('facts').innerHTML=SC.facts;
+  const ls=(RG.landShares||[]).map(x=>`${x.name} ${x.pct}%`).join(', ');
+  $('dataList').innerHTML=[`<li><b>Land cover</b>: OpenStreetMap land use where mapped (${RG.osmShare??'–'}% of cells), ESA WorldCover 10 m elsewhere. Wildland shares: ${ls}.</li>`,
+    '<li><b>Relief</b>: Copernicus DEM GLO-30.</li>',`<li><b>Roads</b>: ${fmt(RG.roadKm||0)} km of OpenStreetMap road. Motorways, trunk, primary and secondary roads stop the fire; smaller roads can be driven but do not.</li>`,
+    '<li><b>Homes</b>: buildings from OpenStreetMap (footprint × storeys) or Catastro where the team has it; residents = dwellings × 2.5. Scattered homes in vegetation score as more vulnerable than dense centres.</li>',
+    '<li><b>Municipalities</b>: OpenStreetMap boundaries; those with under 100 residents inside the map count with their neighbour.</li>',
+    `<li><b>Weather</b>: ${WERA?`the real hourly weather of ${YEAR} from the ${WERA.station} (${WERA.source}); `:''}${WTYP?`a typical year from the ${WTYP.station} station (${WTYP.source}); `:''}or a fixed scenario set by hand. Reanalysis winds are 10 m winds averaged over a grid square about 30 km across, so they miss local gusts like the downslope wind at Mati.</li>`,
+    ...(RG.sources||[]).map(x=>`<li class="small">${x}</li>`)].join('');
+  $('scen').innerHTML=Object.entries(SCEN).map(([id,v])=>`<option value="${id}"${id===RG.scenario?' selected':''}>${v.title}</option>`).join('');
+  $('scen').onchange=e=>{location.search='?scenario='+e.target.value}}$('spd').onchange=e=>{ui.spd=+e.target.value};
+$('plan').onchange=e=>{ui.plan=e.target.checked;live.plan=ui.plan};
+$('play').onclick=()=>{if(!live.act.length)return;ui.play=!ui.play;$('play').textContent=ui.play?'Pause':'Play'};
+$('reset').onclick=resetFire;
+// the team's example ignition (src/demo): scrub 5 km SSW of Navas del Rey, 40.342 N 4.277 W
+// default ignition from the scenario file; the button hides when the scenario has none
+const geoXY=(lat,lon)=>{const R=6378137,mx=l=>l*Math.PI/180*R,my=l=>Math.log(Math.tan(Math.PI/4+l*Math.PI/360))*R,[W,,E,Nn]=RG.bounds,cm=(mx(E)-mx(W))/GW;return [(mx(lon)-mx(W))/cm,(my(Nn)-my(lat))/cm]};
+const STARTS=(SC.starts||[]).map(p=>{const [x,y]=geoXY(p.lat,p.lon),off=!inG(Math.floor(x),Math.floor(y)),cx=Math.min(GW-3,Math.max(2,Math.floor(x))),cy=Math.min(GH-3,Math.max(2,Math.floor(y)));
+  let i=cy*GW+cx;if(off){for(let r=0;r<12&&!(RATE[0][i]>0);r++){const ny=cy+(y>GH?-r:y<0?r:0),nx=cx+(x>GW?-r:x<0?r:0);i=ny*GW+nx}}return {...p,x,y,off,i}});
+const EX=(()=>{const ig=RG.ignition;if(!ig)return -1;const R=6378137,mx=l=>l*Math.PI/180*R,my=l=>Math.log(Math.tan(Math.PI/4+l*Math.PI/360))*R,[W,,E,Nn]=RG.bounds,cm=(mx(E)-mx(W))/GW,x=Math.floor((mx(ig.lon)-mx(W))/cm),y=Math.floor((my(Nn)-my(ig.lat))/cm);return inG(x,y)?y*GW+x:-1})();
+if(EX<0)$('exIgn').style.display='none';
+if(!STARTS.length)$('rpIgn').style.display='none';
+$('startList').innerHTML=STARTS.map(p=>`<li><b>${p.name}</b>, ${p.when}. ${p.note} <a href="${p.src}">Source</a>.${p.off?' Off the map: the arrow at the edge points to it.':''}</li>`).join('');
+$('rpIgn').onclick=()=>{if(live.ign.length)resetFire();const RD=SC.real;if(RD&&ui.wmode!=='fixed'){ui.day=RD.day;ui.hour=RD.hour}else if(RD)ui.hour=RD.hour;wsync();resetFire();
+  const now=STARTS.filter(p=>!p.t),later=STARTS.filter(p=>p.t);startAt(now[0].i);for(const p of now.slice(1)){igniteAt(live,p.i);live.ign.push(p.i)}live.pend=later.map(p=>({t:p.t,i:p.i}));people(live,false)};
+$('exIgn').onclick=()=>{if(EX<0)return;if(live.ign.length)resetFire();startAt(EX)};
+const setView=v=>{ui.view=v;$('vFire').setAttribute('aria-pressed',v==='fire');$('vProb').setAttribute('aria-pressed',v==='prob');legend()};
+$('vFire').onclick=()=>setView('fire');$('vProb').onclick=()=>{if(ens)setView('prob')};
+const legend=()=>{const it=ui.view==='prob'?[['Burns in under half the runs',[245,170,60]],['Burns in over half',[215,48,31]]]:
+  [[FUEL[3].n,COL[3]],[FUEL[9].n,COL[9]],[FUEL[8].n,COL[8]],[FUEL[6].n,COL[6]],[FUEL[1].n,COL[1]],[FUEL[2].n,COL[2]],[FUEL[4].n,COL[4]],['Water',COL[7]],['Town centre',[120,96,90]],['Urbanisation',[196,150,124]],['Road',[70,62,58]],['Burning',[255,140,40]],['Smouldering',[150,40,22]],['Burnt',[50,38,34]],['Road blocked',[235,80,150]]].concat(STARTS.length?[['Reported start (numbered)',[255,209,102]]]:[]);
+  $('legend').innerHTML=it.map(([n,c])=>`<span><i style="background:rgb(${c.join(',')})"></i>${n}</span>`).join('')};
+legend();sync();wsync();
+$('fuelT').innerHTML=FUEL.filter(F=>F.r>0||F.n.startsWith('Town')).map(F=>`<tr><td data-l="Fuel">${F.n}</td><td class="n" data-l="Spread rate">${F.n.startsWith('Town')?'1.5 × vulnerability':F.r}</td><td class="n" data-l="Flaming">${F.d}</td><td class="n" data-l="Smoulders">${F.s||'–'}</td><td class="n" data-l="Moisture of extinction">${F.mx??'–'}</td><td class="n" data-l="Firefighting">× ${F.x}</td><td data-l="Embers">${F.e?'yes':'–'}</td></tr>`).join('');requestAnimationFrame(t=>{last=t;loop(t)});
+}
+</script>
+</body>
+</html>

@@ -1,11 +1,12 @@
 // Headless smoke test for the simulation demo.
 // Runs the page's script under a minimal DOM stub and checks the core behaviour.
-// Usage: node src/sim-demo/smoke-test.js
+// Usage: node src/sim-demo/smoke-test.js [index.html|madrid.html]
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const page = process.argv[2] || 'index.html';
+const html = fs.readFileSync(path.join(__dirname, page), 'utf8');
 let js = html.split('<script>').pop().split('</script>')[0];
 js = js.replace(/\}\s*$/, ';globalThis.SIM={get live(){return live},get risk(){return risk},get sp(){return sp},ui,B,SH,SV,RES,newSim,ignite,step,GW};}');
 
@@ -82,7 +83,7 @@ check('no fire burns before the user clicks', () => {
   assert.strictEqual(SIM.live.burnt, 0);
   assert.strictEqual(els.play.disabled, true);
 });
-check('a click on the heath starts the fire', () => {
+check('a click on the wildland starts the fire', () => {
   els.fig._click({ clientX: 90, clientY: 250 });
   assert(SIM.live.act.length > 0);
   assert.strictEqual(els.play.disabled, false);
